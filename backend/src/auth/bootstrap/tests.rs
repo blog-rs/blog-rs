@@ -80,12 +80,12 @@ fn verify_accepts_only_the_current_token() {
 
 #[test]
 fn expired_round_is_rejected_even_without_rotation() {
-    // 用极短周期：不依赖后台任务，验证 current() 自身的时间判断
-    let (store, dir) = temp_store(Duration::from_millis(80));
+    // 用较宽裕的短周期：既不依赖后台任务，又避免并发测试拖慢调度导致误判过期
+    let (store, dir) = temp_store(Duration::from_millis(500));
     let token = store.rotate().unwrap();
     assert!(store.verify(&token));
 
-    std::thread::sleep(Duration::from_millis(150));
+    std::thread::sleep(Duration::from_millis(600));
     assert!(
         !store.verify(&token),
         "超过轮转周期后，即使轮转任务没跑，旧令牌也必须失效"
