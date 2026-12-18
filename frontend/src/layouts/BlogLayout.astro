@@ -1,0 +1,147 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import BlogSidebar from '@/components/BlogSidebar.astro';
+import SiteHeader from '@/components/SiteHeader.astro';
+import SiteFooter from '@/components/SiteFooter.astro';
+import {type Locale, contentLocale, createTranslator, localePath} from '@/i18n';
+import {formatTimeField} from '@/lib/datetime';
+import type {Article} from '@/lib/api/types';
+import {getSiteInfo} from '@/lib/site';
+import '@/styles/butterfly.css';
+
+interface Props {
+  locale?: Locale;
+  path: string;
+  title: string;
+  description?: string;
+  article?: Article;
+  ogType?: 'website' | 'article';
+  publishedTime?: string | null;
+  noindex?: boolean;
+}
+
+const {
+  locale = 'zh-CN',
+  path,
+  title,
+  description,
+  article,
+  ogType = 'website',
+  publishedTime = null,
+  noindex = false,
+} = Astro.props;
+
+const site = await getSiteInfo();
+const {t} = createTranslator(locale);
+const home = path === '/';
+const notFound = path === '/404';
+const reading = Boolean(article) || path.startsWith('/pages/');
+const contentLanguage = reading ? contentLocale(article?.locale) : undefined;
+/**
+ * 文档的默认语言取正文语言（见 BaseLayout 的 `metadataLocale`）。
+ * 正文与界面语言不一致时，界面文案必须显式标注自己的语言，
+ * 否则屏幕阅读器会用正文语言的语音去读导航与页脚。
+ */
+const chromeLanguage =
+  contentLanguage && contentLanguage !== locale ? locale : undefined;
+const published = article && formatTimeField(article, 'published_at', locale);
+---
+
+<BaseLayout
+  locale={locale}
+  contentLanguage={contentLanguage}
+  path={path}
+  title={title}
+  description={description}
+  ogType={ogType}
+  publishedTime={publishedTime}
+  noindex={noindex}
+>
+  <div class="butterfly" id="top">
+    <header
+      class:list={[
+        'butterfly-hero',
+        {'butterfly-hero--home': home, 'butterfly-hero--compact': notFound},
+      ]}
+    >
+      {!notFound && (
+        <img
+          class="butterfly-hero__image"
+          src="/butterfly/alpine-lake.webp"
+          alt=""
+          width="1600"
+          height="900"
+          fetchpriority="high"
+        />
+      )}
+      <SiteHeader
+        locale={locale}
+        currentPath={path}
+        contentLanguage={contentLanguage}
+        language={chromeLanguage}
+      />
+      {!notFound && (
+        <div
+          class:list={[
+            'butterfly-hero__copy',
+            {'butterfly-hero__copy--article': article},
+          ]}
+        >
+          <h1 lang={contentLanguage}>{home ? site.title : title}</h1>
+          {home && site.description && <p>{site.description}</p>}
+          {article && (
+            <p class="butterfly-hero__meta">
+              {published && (
+                <time datetime={article.published_at ?? undefined}>
+                  {published}
+                </time>
+              )}
+              {article.category && (
+                <a
+                  href={localePath(
+                    `/categories/${article.category.slug}`,
+                    locale,
+                  )}
+                >
+                  {article.category.name}
+                </a>
+              )}
+              <span>
+                {t('common.units.minutesRead', {
+                  count: article.reading_minutes,
+                })}
+              </span>
+            </p>
+          )}
+        </div>
+      )}
+      {home && (
+        <a
+          class="butterfly-hero__down"
+          href="#main"
+          aria-label={t('common.site.skipToContent')}
+        ></a>
+      )}
+    </header>
+
+    <main
+      id="main"
+      tabindex="-1"
+      class:list={[
+        'butterfly-main',
+        {'butterfly-main--split': !reading && !notFound},
+      ]}
+    >
+      <div
+        class:list={[
+          'butterfly-content',
+          {'butterfly-panel butterfly-content--padded': !home && !reading},
+        ]}
+      >
+        <slot />
+      </div>
+      {!reading && !notFound && <BlogSidebar locale={locale} />}
+    </main>
+    <SiteFooter locale={locale} language={chromeLanguage} />
+  </div>
+</BaseLayout>

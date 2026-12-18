@@ -1,0 +1,86 @@
+name: Rebuild site (real backend)
+
+# 定时或手动从真实后端抓取数据构建。定时任务排队时可能延后。
+# 后端访问失败时构建会失败，不发布空站。
+
+# 需要在仓库里配置：
+#   - Secret `BLOG_API_ORIGIN`      构建期抓取后端用的绝对地址
+#   - Secret `BLOG_SITE_URL`        （可选）兜底；构建前会优先取后端 site.base_url
+#   - Secret `DEPLOY_WEBHOOK_URL`   （可选）构建成功后通知网关侧发布
+
+on:
+  schedule:
+    # 每 30 分钟刷新 RSS、sitemap、站点设置和公共站外壳，也可按需触发。
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "触发原因（例如后端发布事件的 webhook 会传 publish:article）"
+        required: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: frontend
+
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  rebuild:
+    name: build against real backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: 从后端取站点地址（单一真源）
+        env:
+          BLOG_API_ORIGIN: ${{ secrets.BLOG_API_ORIGIN }}
+          BLOG_SITE_URL: ${{ secrets.BLOG_SITE_URL }}
+        run: node scripts/fetch-site-url.mjs
+
+      - name: 拒绝空站点（构建前检查）
+        env:
+          BLOG_DATA_SOURCE: api
+          BLOG_ENV: prod
+          BLOG_SITE_URL: ${{ secrets.BLOG_SITE_URL }}
+          BLOG_API_ORIGIN: ${{ secrets.BLOG_API_ORIGIN }}
+        run: node scripts/assert-site.mjs
+
+      - name: 构建（真实后端；抓不到就失败）
+        env:
+          BLOG_DATA_SOURCE: api
+          BLOG_ENV: prod
+          BLOG_API_ORIGIN: ${{ secrets.BLOG_API_ORIGIN }}
+        run: pnpm build
+
+      - name: 体积预算
+        run: pnpm check:budgets
+
+      - name: 上传静态产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-production
+          path: frontend/dist
+
+      - name: 通知网关侧发布（可选）
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_WEBHOOK_URL" ]; then exit 0; fi
+          curl -fsS -X POST "$DEPLOY_WEBHOOK_URL" \
+            -H 'Content-Type: application/json' \
+            -d '{"artifact":"dist-production"}'

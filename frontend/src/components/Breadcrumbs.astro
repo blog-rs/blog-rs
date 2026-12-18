@@ -1,0 +1,43 @@
+---
+/**
+ * 面包屑导航。语义化 <nav> + <ol>，并带上 aria-current。
+ */
+import {type Locale, createTranslator} from '@/i18n';
+
+interface Crumb {
+  href?: string;
+  label: string;
+  lang?: Locale;
+}
+
+interface Props {
+  locale: Locale;
+  items: Crumb[];
+}
+
+const {locale, items} = Astro.props;
+const {t} = createTranslator(locale);
+---
+
+<nav aria-label={t('common.nav.label')} class="mb-4 text-sm text-fg-muted">
+  <ol class="m-0 flex list-none flex-wrap items-center gap-2 p-0">
+    {items.map((item, index) => (
+      <li class="flex items-center gap-2">
+        {index > 0 && <span aria-hidden="true">/</span>}
+        {item.href ? (
+          <a
+            href={item.href}
+            lang={item.lang}
+            class="no-underline hover:underline"
+          >
+            {item.label}
+          </a>
+        ) : (
+          <span aria-current="page" lang={item.lang}>
+            {item.label}
+          </span>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>

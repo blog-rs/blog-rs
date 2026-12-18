@@ -1,0 +1,135 @@
+---
+/**
+ * 基础布局：`<head>` 全部元信息 + 主题初始化 + 跳转链接。
+ *
+ * 约束（frontend-design.md §9、§10）：
+ * - `<html lang>` 必须与当前语言一致；
+ * - canonical / hreflang / OG 全部按语言生成；
+ * - **不写内联 `<script>`**：主题初始化用 public/theme-init.js（外部小文件 + defer），
+ *   因为 HTML 响应的 CSP 由网关注入且不允许 'unsafe-inline'。
+ */
+import '@/styles/global.css';
+import {
+  HTML_LANG,
+  type Locale,
+  alternateLinks,
+  createTranslator,
+  localePath,
+} from '@/i18n';
+import {getSiteInfo, normalizePath} from '@/lib/site';
+
+interface Props {
+  /** 当前界面语言。 */
+  locale?: Locale;
+  /** The original content language when multiple interfaces present the same text. */
+  contentLanguage?: Locale;
+  /** 默认语言形式的路径（英文页也传去掉 /en 的路径），用于 canonical / hreflang。 */
+  path: string;
+  /** 页面标题（不含站点名）。 */
+  title: string;
+  description?: string;
+  /** 后台与搜索结果页不索引。 */
+  noindex?: boolean;
+  ogType?: 'website' | 'article';
+  publishedTime?: string | null;
+}
+
+const {
+  locale = 'zh-CN',
+  contentLanguage,
+  path,
+  title,
+  description,
+  noindex = false,
+  ogType = 'website',
+  publishedTime = null,
+} = Astro.props;
+
+const {t} = createTranslator(locale);
+const site = await getSiteInfo();
+const siteUrl = site.baseUrl.replace(/\/+$/, '');
+const currentPath = normalizePath(path);
+const canonical = `${siteUrl}${localePath(currentPath, contentLanguage ?? locale)}`;
+const alternates =
+  contentLanguage || noindex ? [] : alternateLinks(currentPath, siteUrl);
+const metadataLocale = contentLanguage ?? locale;
+const metaDescription = description ?? site.description;
+const pageTitle =
+  currentPath === '/'
+    ? site.title
+    : `${title}${t('common.site.titleSeparator')}${site.title}`;
+---
+
+<!doctype html>
+<html lang={HTML_LANG[metadataLocale]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--blog:seo-head:start-->
+    <title lang={contentLanguage}>{pageTitle}</title>
+    <meta name="description" content={metaDescription} />
+    <link rel="canonical" href={canonical} />
+
+    {alternates.map(alternate => (
+      <link
+        rel="alternate"
+        hreflang={alternate.hreflang}
+        href={alternate.href}
+      />
+    ))}
+    {alternates.length > 0 && (
+      <link
+        rel="alternate"
+        hreflang="x-default"
+        href={`${siteUrl}${localePath(currentPath, 'zh-CN')}`}
+      />
+    )}
+
+    <meta
+      name="robots"
+      content={noindex ? 'noindex, nofollow' : 'index, follow'}
+    />
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={site.title} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:url" content={canonical} />
+    <meta
+      property="og:locale"
+      content={metadataLocale === 'en' ? 'en_US' : 'zh_CN'}
+    />
+    <meta property="og:image" content={`${siteUrl}/og-default.png`} />
+    <meta property="og:image:alt" content={site.title} />
+    {publishedTime && (
+      <meta property="article:published_time" content={publishedTime} />
+    )}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={metaDescription} />
+    <meta name="twitter:image" content={`${siteUrl}/og-default.png`} />
+    <!--blog:seo-head:end-->
+
+    <meta name="theme-color" content="#49b1f5" />
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- 代码高亮与 Mermaid 的颜色。外部文件，避免 style 属性撞上 CSP。 -->
+    <link rel="stylesheet" href="/markdown-extras.css" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${site.title} ${t('blog.rss.titleSuffix')}`}
+      href={localePath('/rss.xml', locale)}
+    />
+
+    <!-- 主题初始化必须在首次绘制前执行，避免暗色模式闪烁；用外部文件以满足 CSP。 -->
+    <script is:inline src="/theme-init.js" defer></script>
+  </head>
+
+  <body>
+    <a class="skip-link" href="#main">
+      {t('common.site.skipToContent')}
+    </a>
+    <slot />
+  </body>
+</html>

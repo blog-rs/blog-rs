@@ -1,0 +1,58 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import {type Locale, createTranslator, localePath} from '@/i18n';
+import {outboundDestination} from '@/lib/site/outbound-links';
+
+const {
+  locale,
+  destination,
+  path = '/out',
+} = Astro.props as {locale: Locale; destination?: string; path?: string};
+const {t} = createTranslator(locale);
+const target = destination ? outboundDestination(destination)?.href : undefined;
+---
+
+<BaseLayout
+  locale={locale}
+  path={path}
+  title={t('common.outbound.title')}
+  noindex
+>
+  <main id="main" class="mx-auto w-full max-w-xl px-4 py-12">
+    <section class="card p-6" aria-labelledby="outbound-heading">
+      <h1 id="outbound-heading" class="text-2xl font-bold">
+        {t('common.outbound.title')}
+      </h1>
+      <div data-outbound-valid hidden={!target}>
+        <p class="mt-3">{t('common.outbound.description')}</p>
+        <p
+          class="my-3 break-all rounded bg-surface-muted p-3"
+          data-outbound-url
+        >
+          {target}
+        </p>
+      </div>
+      <p class="mt-3" data-outbound-invalid hidden={!!target}>
+        {t('common.outbound.unavailable')}
+      </p>
+      <div class="mt-5 flex flex-wrap gap-2">
+        <a class="btn" href={localePath('/', locale)} data-outbound-back>
+          {t('common.outbound.cancel')}
+        </a>
+        <a
+          class="btn btn-primary"
+          rel="nofollow noreferrer noopener"
+          data-outbound-continue
+          href={target}
+          hidden={!target}
+        >
+          {t('common.outbound.continue')}
+        </a>
+      </div>
+    </section>
+  </main>
+</BaseLayout>
+
+<script>
+  import '@/scripts/outbound';
+</script>

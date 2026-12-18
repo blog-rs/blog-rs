@@ -1,0 +1,147 @@
+{
+  "site": {
+    "skipToContent": "跳到正文",
+    "tagline": "记录与思考",
+    "description": "个人博客：文章、随笔与笔记。",
+    "titleSeparator": " · "
+  },
+  "nav": {
+    "label": "主导航",
+    "home": "首页",
+    "articles": "文章",
+    "categories": "分类",
+    "archive": "归档",
+    "search": "搜索",
+    "admin": "管理后台",
+    "rss": "RSS 订阅"
+  },
+  "theme": {
+    "label": "主题",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统",
+    "toggle": "切换主题"
+  },
+  "lang": {
+    "label": "语言",
+    "zhCN": "简体中文",
+    "en": "English",
+    "switchTo": "切换到{lang}",
+    "current": "当前语言：{lang}"
+  },
+  "pagination": {
+    "label": "分页",
+    "previous": "上一页",
+    "next": "下一页",
+    "end": "已经到底了",
+    "firstPage": "已经是第一页"
+  },
+  "search": {
+    "title": "搜索",
+    "placeholder": "输入关键词后回车",
+    "submit": "搜索",
+    "resultsFor": "“{query}”的搜索结果",
+    "resultsCount": "共 {count} 条结果",
+    "empty": "没有找到匹配的文章。",
+    "prompt": "输入关键词开始搜索。",
+    "loading": "正在搜索…",
+    "clear": "清空关键词"
+  },
+  "footer": {
+    "rss": "RSS",
+    "sitemap": "站点地图",
+    "copyright": "© {year} {site}",
+    "builtWith": "由 Astro 构建的静态站点"
+  },
+  "date": {
+    "justNow": "刚刚",
+    "minutesAgo": "{count} 分钟前",
+    "hoursAgo": "{count} 小时前",
+    "daysAgo": "{count} 天前",
+    "monthsAgo": "{count} 个月前",
+    "yearsAgo": "{count} 年前",
+    "unknown": "时间未知",
+    "rangeSeparator": "至"
+  },
+  "notFound": {
+    "title": "页面不存在",
+    "heading": "404 · 找不到这个页面",
+    "description": "链接可能已经失效，或者内容已被移动。",
+    "backHome": "返回首页",
+    "backArticles": "浏览全部文章"
+  },
+  "outbound": {
+    "title": "确认外部链接",
+    "description": "你将离开本站，请核对目标地址。",
+    "continue": "继续访问",
+    "cancel": "返回本站",
+    "unavailable": "当前无法打开该目标。"
+  },
+  "error": {
+    "title": "出错了",
+    "description": "请求未能完成，请稍后重试。",
+    "retry": "重试",
+    "backHome": "返回首页",
+    "requestId": "请求编号：{id}"
+  },
+  "a11y": {
+    "loading": "加载中",
+    "opensInNewWindow": "在新窗口打开",
+    "required": "必填",
+    "errorSummary": "表单中存在 {count} 处错误",
+    "externalLink": "外部链接"
+  },
+  "action": {
+    "save": "保存",
+    "cancel": "取消",
+    "delete": "删除",
+    "edit": "编辑",
+    "create": "新建",
+    "close": "关闭",
+    "confirm": "确认",
+    "back": "返回",
+    "refresh": "刷新",
+    "reset": "重置",
+    "expandCode": "展开代码",
+    "collapseCode": "收起代码",
+    "copy": "复制",
+    "copied": "已复制",
+    "search": "搜索",
+    "submit": "提交",
+    "retry": "重试",
+    "apply": "应用",
+    "clear": "清除",
+    "viewAll": "查看全部"
+  },
+  "state": {
+    "loading": "正在加载…",
+    "empty": "暂无内容",
+    "error": "加载失败",
+    "saving": "正在保存…",
+    "saved": "已保存",
+    "unauthorized": "需要登录"
+  },
+  "comment": {
+    "authorAnonymized": "已注销用户",
+    "replyTo": "回复 {name}"
+  },
+  "units": {
+    "minutesRead": "{count} 分钟阅读",
+    "views": "{count} 次阅读",
+    "articles": "{count} 篇"
+  },
+  "yes": "是",
+  "no": "否",
+  "none": "无",
+  "unknown": "未知",
+  "id": "ID",
+  "actions": "操作",
+  "required": "必填",
+  "optional": "可选",
+  "all": "全部",
+  "total": "共 {count} 条",
+  "of": "第 {current} / {total} 页",
+  "readOnly": "只读",
+  "copyFailed": "复制失败，请手动选择文本。",
+  "loadMore": "加载更多"
+}

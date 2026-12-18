@@ -1,0 +1,33 @@
+---
+/**
+ * 后台的唯一路由文件：把所有后台区段预渲染成独立 HTML 壳。
+ *
+ * 为什么要“一个文件 + 一串路径”而不是每个区段一个文件：
+ * 设计文档 §4.2 要求每个入口都有独立 HTML（避免网关做 SPA fallback），
+ * 而**具体资源用查询串**（`/admin/articles/edit?id=...`）—— 运行期的 id
+ * 不可能在静态构建时枚举。把区段清单集中在这里，客户端路由（lib/admin/routes.ts）
+ * 与服务端预渲染共用同一份列表，不会漂移。
+ */
+import type {GetStaticPaths} from 'astro';
+
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import {ADMIN_SECTIONS} from '@/lib/admin/routes';
+import {createTranslator} from '@/i18n';
+
+export const getStaticPaths: GetStaticPaths = () =>
+  ADMIN_SECTIONS.map(section => ({
+    // 空串 → params 省略，生成 /admin；其余生成 /admin/<section>
+    params: {section: section === '' ? undefined : section},
+  }));
+
+const {section} = Astro.params;
+const locale = 'zh-CN' as const;
+const {t} = createTranslator(locale);
+const path = section ? `/admin/${section}` : '/admin';
+---
+
+<AdminLayout locale={locale} path={path}>
+  <noscript>
+    <p class="p-8">{t('admin.app.loading')}</p>
+  </noscript>
+</AdminLayout>

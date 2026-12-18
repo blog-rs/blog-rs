@@ -1,0 +1,114 @@
+/* GitHub light/dark syntax palettes used by the comment highlighter. */
+.comment-syntax-token {
+  color: var(--comment-syntax-color-light, currentColor);
+}
+
+[data-theme='dark'] .comment-syntax-token {
+  color: var(--comment-syntax-color-dark, currentColor);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .comment-syntax-token {
+    color: var(--comment-syntax-color-dark, currentColor);
+  }
+}
+
+.comment-token-light-005cc5 {
+  --comment-syntax-color-light: #005cc5;
+}
+
+.comment-token-light-032f62 {
+  --comment-syntax-color-light: #032f62;
+}
+
+.comment-token-light-22863a {
+  --comment-syntax-color-light: #22863a;
+}
+
+.comment-token-light-24292e {
+  --comment-syntax-color-light: #24292e;
+}
+
+.comment-token-light-586069 {
+  --comment-syntax-color-light: #586069;
+}
+
+.comment-token-light-6a737d {
+  --comment-syntax-color-light: #6a737d;
+}
+
+.comment-token-light-6f42c1 {
+  --comment-syntax-color-light: #6f42c1;
+}
+
+.comment-token-light-b31d28 {
+  --comment-syntax-color-light: #b31d28;
+}
+
+.comment-token-light-d73a49 {
+  --comment-syntax-color-light: #d73a49;
+}
+
+.comment-token-light-e36209 {
+  --comment-syntax-color-light: #e36209;
+}
+
+.comment-token-light-f6f8fa {
+  --comment-syntax-color-light: #f6f8fa;
+}
+
+.comment-token-light-fafbfc {
+  --comment-syntax-color-light: #fafbfc;
+}
+
+.comment-token-dark-24292e {
+  --comment-syntax-color-dark: #24292e;
+}
+
+.comment-token-dark-2f363d {
+  --comment-syntax-color-dark: #2f363d;
+}
+
+.comment-token-dark-6a737d {
+  --comment-syntax-color-dark: #6a737d;
+}
+
+.comment-token-dark-79b8ff {
+  --comment-syntax-color-dark: #79b8ff;
+}
+
+.comment-token-dark-85e89d {
+  --comment-syntax-color-dark: #85e89d;
+}
+
+.comment-token-dark-9ecbff {
+  --comment-syntax-color-dark: #9ecbff;
+}
+
+.comment-token-dark-b392f0 {
+  --comment-syntax-color-dark: #b392f0;
+}
+
+.comment-token-dark-d1d5da {
+  --comment-syntax-color-dark: #d1d5da;
+}
+
+.comment-token-dark-dbedff {
+  --comment-syntax-color-dark: #dbedff;
+}
+
+.comment-token-dark-e1e4e8 {
+  --comment-syntax-color-dark: #e1e4e8;
+}
+
+.comment-token-dark-f97583 {
+  --comment-syntax-color-dark: #f97583;
+}
+
+.comment-token-dark-fdaeb7 {
+  --comment-syntax-color-dark: #fdaeb7;
+}
+
+.comment-token-dark-ffab70 {
+  --comment-syntax-color-dark: #ffab70;
+}

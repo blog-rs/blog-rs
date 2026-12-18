@@ -1,0 +1,31 @@
+{
+  "extends": "astro/tsconfigs/strictest",
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["dist", "gateway", ".pnpm-store"],
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    // exactOptionalPropertyTypes 来自 astro/tsconfigs/strictest，但它与 Astro 的
+    // 组件 props 传参模型冲突：`description={x ?? undefined}` 这类极常见的写法会被拒
+    // （可选属性不允许显式 undefined），一个布局就能报出十几条无意义错误。
+    // 这里显式关闭，其余严格项（noUncheckedIndexedAccess、noImplicitReturns 等）全部保留。
+    "exactOptionalPropertyTypes": false,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "allowJs": true,
+    "checkJs": false,
+    "jsx": "preserve",
+    "jsxImportSource": "vue",
+    // 注意：这里**不能**写 "vite/client" —— vite 不是直接依赖，从项目根无法解析（TS2688）。
+    // ImportMeta.env 等类型由 src/env.d.ts 里的 `astro/client` 提供。
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    }
+  }
+}

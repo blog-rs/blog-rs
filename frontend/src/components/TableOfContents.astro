@@ -1,0 +1,48 @@
+---
+/**
+ * 文章与独立页面的目录。
+ *
+ * 目录来自构建期 Markdown 渲染时收集的标题。纯锚点链接，无 JS 也能用；
+ * 没有二级或三级标题时整个 aside 不渲染。
+ * `headingId` 用来区分窄屏（正文前）和宽屏（侧栏）两份目录，避免重复 id。
+ */
+import {type Locale, createTranslator} from '@/i18n';
+import {type TocHeading, tocHeadings} from '@/lib/markdown/toc';
+
+interface Props {
+  locale: Locale;
+  contentLanguage: Locale;
+  headings: TocHeading[];
+  headingId?: string;
+}
+
+const {
+  locale,
+  headings,
+  headingId = 'toc-heading',
+  contentLanguage,
+} = Astro.props;
+const {t} = createTranslator(locale);
+const visible = tocHeadings(headings);
+---
+
+{visible.length > 0 && (
+  <aside class="text-sm" aria-labelledby={headingId}>
+    <h2 id={headingId} class="mt-0 text-base font-semibold">
+      {t('blog.article.tableOfContents')}
+    </h2>
+    <ul class="m-0 list-none space-y-1 p-0">
+      {visible.map(heading => (
+        <li class={heading.depth === 3 ? 'ms-4' : undefined}>
+          <a
+            href={`#${heading.id}`}
+            lang={contentLanguage}
+            class="text-fg-muted no-underline hover:underline"
+          >
+            {heading.text}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </aside>
+)}

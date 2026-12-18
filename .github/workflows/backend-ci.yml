@@ -1,0 +1,141 @@
+name: Backend CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # ---------------------------------------------------------------- 格式检查
+  fmt:
+    name: fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          components: rustfmt
+      - name: Run cargo fmt
+        run: cargo fmt --all -- --check
+
+  # ---------------------------------------------------------------- lint
+  clippy:
+    name: clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          components: clippy
+      # 缓存 ~/.cargo 与 target/，加速后续 job；版本号需按官方最新核对
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend -> target
+      - name: Run cargo clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+  # ---------------------------------------------------------------- 测试
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    # GitHub Actions 的 service 容器与 job 共享网络，用 localhost + 映射端口访问。
+    # 定义 healthcheck 后，runner 会等服务健康再开始跑 steps。
+    # job 级 env：两个 test step 共用。
+    env:
+      DATABASE_URL: postgres://blog:blog@127.0.0.1:5432/blog
+      BLOG_TEST_DATABASE_URL: postgres://blog:blog@127.0.0.1:5432/blog
+      BLOG_TEST_VALKEY_URL: redis://127.0.0.1:6379/0
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: blog
+          POSTGRES_PASSWORD: blog
+          POSTGRES_DB: blog
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U blog -d blog"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.99.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend -> target
+      - name: Run cargo test
+        run: cargo test --locked --all-targets
+      - name: Run PostgreSQL and Valkey integration tests
+        run: cargo test --locked --all-targets -- --ignored
+
+  # ---------------------------------------------------------------- 许可证 / 依赖策略
+  deny:
+    name: deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.99.0
+      # 安装方式选择 `cargo install` 而不是第三方 install action：
+      # 理由是不引入无法核实的 action 名称/版本，可靠性优先（代价是慢一两分钟）。
+      # 若确认 taiki-e/install-action 的版本，可用它替换以显著提速。
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+      - name: Run cargo deny check
+        run: cargo deny check
+
+  # ---------------------------------------------------------------- 依赖漏洞公告
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.99.0
+      # 同 deny job：用 cargo install，避免臆造 action 名称
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      # cargo audit 需要联网拉取 RustSec advisory-db
+      - name: Run cargo audit
+        run: cargo audit
+
+  # ---------------------------------------------------------------- OpenAPI 文档一致性
+  openapi:
+    name: openapi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.99.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend -> target
+      # 由真实路由重新生成 openapi.json（生成器见 examples/dump-openapi.rs）。
+      # 该 example 只构建文档、不连数据库，因此本 job 不需要服务容器。
+      - name: Regenerate openapi.json
+        run: cargo run --locked --example dump-openapi
+      # 生成结果与仓库中的文件必须逐字节一致，否则说明改了路由却没更新文档
+      - name: Assert openapi.json is up to date
+        run: git diff --exit-code -- openapi.json

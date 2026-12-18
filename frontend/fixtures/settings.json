@@ -1,0 +1,19 @@
+{
+  "data": {
+    "site.title": "鹅卵石笔记",
+    "site.description": "一个关于 Rust、系统设计与长期主义的个人博客。",
+    "site.base_url": "https://blog.example.com",
+    "site.default_timezone": "Asia/Shanghai",
+    "registration.enabled": false,
+    "registration.default_group": "reader",
+    "registration.require_email_verification": false,
+    "comment.moderation_enabled": true,
+    "content.default_page_size": 20,
+    "content.max_page_size": 100,
+    "csp.extra_directives": "",
+    "eol.safe_mode_strict": true,
+    "security.session_access_token_minutes": 15,
+    "content.post_requires_approval": false
+  },
+  "meta": {}
+}

@@ -1,0 +1,58 @@
+---
+/**
+ * 站点页脚。全静态、零 JS。
+ */
+import {type Locale, createTranslator, localePath} from '@/i18n';
+import {getSiteInfo} from '@/lib/site';
+import {linkPolicy} from '@/lib/site/outbound-links';
+import {
+  THEME_CREDIT_URL,
+  outboundConfirmationPath,
+} from '@/lib/site/outbound-confirmations';
+
+interface Props {
+  locale: Locale;
+  /** 当页面正文语言与界面语言不同时，用来给页脚显式标注其自身语言。 */
+  language?: Locale | undefined;
+}
+
+const {locale, language} = Astro.props;
+const {t} = createTranslator(locale);
+const site = await getSiteInfo();
+const resolveLink = linkPolicy(
+  site.baseUrl,
+  import.meta.env.BLOG_TRUSTED_LINK_HOSTS ?? '',
+  locale,
+  url => outboundConfirmationPath(url, locale),
+);
+const butterfly = resolveLink(THEME_CREDIT_URL);
+const year = new Date().getFullYear();
+---
+
+<footer class="butterfly-footer" lang={language}>
+  <div class="butterfly-footer__inner">
+    <p class="m-0">{t('common.footer.copyright', {year, site: site.title})}</p>
+    <nav aria-label={t('common.nav.label')} class="butterfly-footer__links">
+      <a
+        href={localePath('/rss.xml', locale)}
+        class="no-underline hover:underline"
+      >
+        {t('common.footer.rss')}
+      </a>
+      <a href="/sitemap-index.xml" class="no-underline hover:underline">
+        {t('common.footer.sitemap')}
+      </a>
+      <a href="/admin" class="no-underline hover:underline">
+        {t('common.nav.admin')}
+      </a>
+      <a
+        href={butterfly?.href}
+        rel={
+          butterfly?.confirmation ? 'nofollow' : 'noopener noreferrer nofollow'
+        }
+      >
+        Butterfly
+      </a>
+    </nav>
+  </div>
+</footer>

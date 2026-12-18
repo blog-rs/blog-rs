@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+
+@import './base.css';
+@import './prose.css';
+@import './admin.css';
+@import './enhancements.css';

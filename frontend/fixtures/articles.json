@@ -1,0 +1,201 @@
+{
+  "data": [
+    {
+      "id": "art-0000-0000-0000-000000000099",
+      "slug": "markdown-showcase",
+      "title": "公式、图表和代码高亮",
+      "summary": "检阅用示例：GFM 表格、LaTeX、Mermaid，以及按语言上色的代码块。",
+      "content_md": "# 公式、图表和代码高亮\n\n这篇笔记用来检阅 Markdown 扩展：GFM 表格、LaTeX、Mermaid，以及按语言上色的代码块。颜色写在外部样式表里，页面本身没有内联样式。\n\n## 表格和任务\n\n| 能力 | 写法 | 产物 |\n| --- | --- | --- |\n| 表格 | GFM | HTML table |\n| 公式 | LaTeX | MathML |\n| 图表 | mermaid 围栏 | SVG |\n| 高亮 | 围栏上的语言名 | 带 class 的代码 |\n\n- [x] 表格、删除线、任务列表\n- [x] 行内公式和行间公式\n- [ ] 换成你自己的图\n\n旧的做法是 ~~先渲染再信任~~。现在是先清洗，再排版。\n\n## 公式\n\n质能方程 $E = mc^2$。高斯积分单独占一行：\n\n$$\n\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\n柯西积分公式：\n\n$$\n\\frac{1}{2\\pi i}\\oint_C \\frac{f(z)}{z-a}\\,dz = f(a)\n$$\n\n## 图表\n\n```mermaid\nflowchart LR\n  MD[Markdown 原文] --> Clean[白名单清洗]\n  Clean --> Math[MathML]\n  Clean --> Diagram[Mermaid SVG]\n  Clean --> Code[Shiki 高亮]\n  Math --> Page[静态页面]\n  Diagram --> Page\n  Code --> Page\n```\n\n## 代码\n\n```rust\nfn energy(mass: f64) -> f64 {\n    const C: f64 = 299_792_458.0;\n    mass * C * C\n}\n```\n\n```ts\nexport function readingMinutes(markdown: string): number {\n  const words = markdown.trim().split(/\\s+/).length;\n  return Math.max(1, Math.ceil(words / 220));\n}\n```\n\n```sql\nSELECT slug, title\nFROM articles\nWHERE status = 'published'\nORDER BY published_at DESC\nLIMIT 20;\n```\n\n> 代码窗口右上角的「复制」拿到的是源码，不是带颜色的 HTML。\n",
+      "status": "published",
+      "category": {
+        "id": "cat-0000-0000-0000-000000000001",
+        "slug": "rust",
+        "name": "Rust"
+      },
+      "author": {
+        "id": "usr-0000-0000-0000-000000000001",
+        "username": "admin",
+        "display_name": "站长"
+      },
+      "published_at": "2026-11-28T18:00:00Z",
+      "published_at_local": "2026-11-29T02:00:00+08:00",
+      "publish_at": null,
+      "publish_at_local": null,
+      "timezone": "Asia/Shanghai",
+      "view_count": 1,
+      "allow_comment": true,
+      "require_comment_approval": "inherit",
+      "created_at": "2026-11-28T18:00:00Z",
+      "updated_at": "2026-11-28T18:00:00Z"
+    },
+    {
+      "id": "art-0000-0000-0000-000000000001",
+      "slug": "async-rust-without-the-magic",
+      "title": "把 Rust 异步还原成状态机",
+      "summary": "从 Future 的 poll 契约出发，理解 async/await 在编译器眼里到底是什么。",
+      "content_md": "# 把 Rust 异步还原成状态机\n\n`async fn` 不是语法糖里的魔法，它只是让编译器把一个函数改写成实现了 `Future` 的状态机。\n\n## poll 契约\n\n调用方必须满足两条约定：\n\n1. 只有在被唤醒之后才再次 `poll`；\n2. 一旦返回 `Poll::Ready`，就不能再 `poll` 同一个 future。\n\n```rust\nimpl Future for Delay {\n    type Output = ();\n    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {\n        if self.deadline_passed() {\n            Poll::Ready(())\n        } else {\n            cx.waker().wake_by_ref();\n            Poll::Pending\n        }\n    }\n}\n```\n\n## 常见的三个坑\n\n- 在 `poll` 里做阻塞 IO：会把整个执行器的一个 worker 卡死；\n- 忘记注册 waker：任务永远不会被唤醒（表现为「挂住」而不是报错）；\n- `Mutex` 跨 `await` 持有：`std::sync::MutexGuard` 不是 `Send`，编译期就会拒绝。\n\n> 结论：异步的开销与复杂度都来自「状态机 + 唤醒」这两个词，记住它们，其余都是推论。\n\n外部参考：[Rust 异步编程](https://rust-lang.github.io/async-book/)。\n",
+      "status": "published",
+      "category": {
+        "id": "cat-0000-0000-0000-000000000004",
+        "slug": "async",
+        "name": "异步编程"
+      },
+      "author": {
+        "id": "usr-0000-0000-0000-000000000001",
+        "username": "admin",
+        "display_name": "站长"
+      },
+      "published_at": "2026-09-28T01:30:00Z",
+      "published_at_local": "2026-09-28T09:30:00+08:00",
+      "publish_at": null,
+      "publish_at_local": null,
+      "timezone": "Asia/Shanghai",
+      "view_count": 1284,
+      "allow_comment": true,
+      "require_comment_approval": "inherit",
+      "created_at": "2026-09-25T02:00:00Z",
+      "updated_at": "2026-09-28T01:30:00Z"
+    },
+    {
+      "id": "art-0000-0000-0000-000000000002",
+      "slug": "cursor-pagination-in-postgres",
+      "title": "游标分页：为什么 offset 一定会崩",
+      "summary": "深分页的性能悬崖、游标里该编码什么，以及排序键不稳定导致的丢行问题。",
+      "content_md": "# 游标分页：为什么 offset 一定会崩\n\n`LIMIT 20 OFFSET 100000` 要求数据库先扫过前十万行再丢掉它们，代价随页数线性增长。\n\n## 游标里编码什么\n\n排序键加主键，两者一起保证全序：\n\n| 字段 | 作用 |\n|---|---|\n| `published_at` | 业务排序键 |\n| `id` | 打破平局，保证稳定 |\n\n```sql\nSELECT * FROM articles\nWHERE (published_at, id) < ($1, $2)\nORDER BY published_at DESC, id DESC\nLIMIT $3;\n```\n\n## 三个边界\n\n1. 只按 `published_at` 排序且存在相同时间戳时，行会在页之间重复或消失；\n2. 游标是不透明字符串，客户端**不得**解析或改写；\n3. 没有 offset 就没有「跳到第 7 页」，这是取舍不是缺陷。\n",
+      "status": "published",
+      "category": {
+        "id": "cat-0000-0000-0000-000000000002",
+        "slug": "systems",
+        "name": "系统设计"
+      },
+      "author": {
+        "id": "usr-0000-0000-0000-000000000001",
+        "username": "admin",
+        "display_name": "站长"
+      },
+      "published_at": "2026-09-12T07:42:00Z",
+      "published_at_local": "2026-09-12T15:42:00+08:00",
+      "publish_at": null,
+      "publish_at_local": null,
+      "timezone": "Asia/Shanghai",
+      "view_count": 903,
+      "allow_comment": true,
+      "require_comment_approval": "inherit",
+      "created_at": "2026-09-10T03:00:00Z",
+      "updated_at": "2026-09-12T07:42:00Z"
+    },
+    {
+      "id": "art-0000-0000-0000-000000000003",
+      "slug": "static-first-blogging",
+      "title": "静态优先的个人博客",
+      "summary": "为什么个人博客应该预渲染成静态 HTML，以及它带来的真实代价。",
+      "content_md": "# 静态优先的个人博客\n\n静态产物有三个白拿的好处：SEO、Core Web Vitals、以及可以被任何服务器托管。\n\n## 代价也要写清楚\n\n- 内容更新需要重新构建，发布到上线之间通常有分钟级延迟；\n- 搜索这种强交互功能必须放在客户端；\n- 构建期抓取失败必须**让构建失败**，否则会发不出去的空站点。\n\n## 一个最小清单\n\n- [x] 构建期抓取并预渲染\n- [x] RSS 与 sitemap 一起生成\n- [ ] 发布事件触发重建（CI webhook）\n\n内容安全：正文只存 Markdown，渲染发生在构建期，因此客户端不需要引入任何 Markdown 解析器。\n",
+      "status": "published",
+      "category": {
+        "id": "cat-0000-0000-0000-000000000003",
+        "slug": "writing",
+        "name": "写作与思考"
+      },
+      "author": {
+        "id": "usr-0000-0000-0000-000000000001",
+        "username": "admin",
+        "display_name": "站长"
+      },
+      "published_at": "2026-08-30T23:10:00Z",
+      "published_at_local": "2026-08-31T07:10:00+08:00",
+      "publish_at": null,
+      "publish_at_local": null,
+      "timezone": "Asia/Shanghai",
+      "view_count": 2317,
+      "allow_comment": true,
+      "require_comment_approval": "inherit",
+      "created_at": "2026-08-28T01:00:00Z",
+      "updated_at": "2026-09-01T01:00:00Z"
+    },
+    {
+      "id": "art-0000-0000-0000-000000000004",
+      "slug": "sanitising-untrusted-markdown",
+      "title": "把不可信 Markdown 变成安全 HTML",
+      "summary": "白名单清洗、链接协议黑名单，以及为什么「先渲染再信任」是错的。附带一批恶意载荷作为测试样本。",
+      "content_md": "# 把不可信 Markdown 变成安全 HTML\n\n后端只存 Markdown 原文，因此 `<script>` 是合法文本。渲染层的白名单清洗是最后一道防线。\n\n## 必须被清掉的东西\n\n<script>alert('xss-script-tag')</script>\n\n<img src=x onerror=\"alert('xss-onerror')\">\n\n<a href=\"javascript:alert('xss-js-url')\">点我</a>\n\n<iframe src=\"https://evil.example.com\"></iframe>\n\n## 允许保留的东西\n\n普通段落、**加粗**、`行内代码`、代码块、列表、表格与 https 外链。\n\n```js\n// 这一段必须原样保留\nconst schema = { tagNames: ['p', 'pre', 'code', 'a', 'img'] };\n```\n\n> 规则：未知标签删掉，未知属性删掉，链接协议不在白名单就丢弃 `href`。\n",
+      "status": "published",
+      "category": {
+        "id": "cat-0000-0000-0000-000000000002",
+        "slug": "systems",
+        "name": "系统设计"
+      },
+      "author": {
+        "id": "usr-0000-0000-0000-000000000001",
+        "username": "admin",
+        "display_name": "站长"
+      },
+      "published_at": "2026-08-05T04:00:00Z",
+      "published_at_local": "2026-08-05T12:00:00+08:00",
+      "publish_at": null,
+      "publish_at_local": null,
+      "timezone": "Asia/Shanghai",
+      "view_count": 512,
+      "allow_comment": true,
+      "require_comment_approval": "required",
+      "created_at": "2026-08-01T04:00:00Z",
+      "updated_at": "2026-08-05T04:00:00Z"
+    },
+    {
+      "id": "art-0000-0000-0000-000000000005",
+      "slug": "scheduled-post-demo",
+      "title": "定时发布的示例文章",
+      "summary": "这篇处于 scheduled 状态，用于验证「定时发布」在后台与公共站点上的表现。",
+      "content_md": "# 定时发布的示例文章\n\n这篇文章的 `publish_at` 在未来，因此公共站点不应该看到它。\n\n定时发布由后端每 30 秒扫描一次；静态站点则依赖定时重建把它带上线。\n",
+      "status": "scheduled",
+      "category": {
+        "id": "cat-0000-0000-0000-000000000001",
+        "slug": "rust",
+        "name": "Rust"
+      },
+      "author": {
+        "id": "usr-0000-0000-0000-000000000001",
+        "username": "admin",
+        "display_name": "站长"
+      },
+      "published_at": null,
+      "published_at_local": null,
+      "publish_at": "2027-01-01T00:00:00Z",
+      "publish_at_local": "2027-01-01T08:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "view_count": 0,
+      "allow_comment": true,
+      "require_comment_approval": "inherit",
+      "created_at": "2026-10-01T01:00:00Z",
+      "updated_at": "2026-10-01T01:00:00Z"
+    },
+    {
+      "id": "art-0000-0000-0000-000000000006",
+      "slug": "draft-about-pin-projections",
+      "title": "草稿：Pin 与投影",
+      "summary": "还没写完的草稿，用于验证可见性规则（非作者一律 404）。",
+      "content_md": "# 草稿：Pin 与投影\n\nTODO：把 `pin-project` 的展开写清楚。\n",
+      "status": "draft",
+      "category": null,
+      "author": {
+        "id": "usr-0000-0000-0000-000000000001",
+        "username": "admin",
+        "display_name": "站长"
+      },
+      "published_at": null,
+      "published_at_local": null,
+      "publish_at": null,
+      "publish_at_local": null,
+      "timezone": "Asia/Shanghai",
+      "view_count": 0,
+      "allow_comment": true,
+      "require_comment_approval": "inherit",
+      "created_at": "2026-10-08T06:00:00Z",
+      "updated_at": "2026-10-09T06:00:00Z"
+    }
+  ],
+  "meta": {
+    "page_size": 20,
+    "next_cursor": null,
+    "has_more": false
+  }
+}

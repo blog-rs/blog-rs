@@ -1,0 +1,126 @@
+# ============================================================================
+# 个人博客 —— Docker Compose 编排（backend/ 目录入口）
+#
+# 推荐从仓库根目录直接执行 `docker compose up -d --build`（见根目录 compose.yaml）。
+# 本文件同样遵循「仅前端网关对外开放端口、后端/数据库/缓存全内网隔离」原则：
+#   - app（后端）、postgres、valkey 默认仅挂载于 internal 隔离网络，不映射宿主机端口，
+#     也不绑定独立域名；
+#   - frontend（Astro 静态站 + Pingora 网关）是唯一对外开放的入口（默认 127.0.0.1:4321）。
+# ============================================================================
+
+services:
+  # ---------------------------------------------------------------- PostgreSQL 17
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-blog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blog}
+      POSTGRES_DB: ${POSTGRES_DB:-blog}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blog} -d ${POSTGRES_DB:-blog}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ---------------------------------------------------------------- Valkey 8（兼容 Redis 协议）
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    volumes:
+      - valkey-data:/data
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  # ---------------------------------------------------------------- 后端（仅内部网络可达）
+  app:
+    build:
+      context: .
+      target: image
+    image: blog-backend:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    environment:
+      BLOG_ENV: ${BLOG_ENV:-dev}
+      BLOG_DEV_MODE: ${BLOG_DEV_MODE:-true}
+      BLOG_HTTP_BIND: "0.0.0.0:8080"
+      BLOG_PUBLIC_BASE_URL: ${BLOG_SITE_URL:-http://127.0.0.1:4321}
+      BLOG_DATABASE_URL: postgres://${POSTGRES_USER:-blog}:${POSTGRES_PASSWORD:-blog}@postgres:5432/${POSTGRES_DB:-blog}
+      BLOG_VALKEY_URL: redis://valkey:6379/0
+      BLOG_LOG_FORMAT: ${BLOG_LOG_FORMAT:-json}
+      BLOG_TRUSTED_PROXIES: ${BLOG_TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      BLOG_DB_MIGRATE_ON_START: "false"
+      BOOTSTRAP_LOG_TOKEN: ${BOOTSTRAP_LOG_TOKEN:-false}
+    volumes:
+      - backend-run:/app/run
+    networks:
+      - internal
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    command: ["--migrate"]
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- 前端网关（唯一对外端口）
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        BLOG_DATA_SOURCE: ${BLOG_DATA_SOURCE:-fixtures}
+        BLOG_ENV: ${BLOG_ENV:-ci}
+        BLOG_SITE_URL: ${BLOG_SITE_URL:-http://127.0.0.1:4321}
+        BLOG_API_ORIGIN: ${BLOG_API_ORIGIN:-}
+    image: blog-frontend:local
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      BLOG_GATEWAY_UPSTREAM: app:8080
+      BLOG_GATEWAY_PUBLIC_SCHEME: ${BLOG_GATEWAY_PUBLIC_SCHEME:-http}
+      BLOG_GATEWAY_ANTI_SCRAPE: ${BLOG_GATEWAY_ANTI_SCRAPE:-true}
+      BLOG_GATEWAY_ALLOW_EMPTY_REFERER: ${BLOG_GATEWAY_ALLOW_EMPTY_REFERER:-true}
+      BLOG_GATEWAY_ALLOWED_REFERERS: ${BLOG_GATEWAY_ALLOWED_REFERERS:-}
+      BLOG_GATEWAY_RATE_LIMIT_PER_MIN: ${BLOG_GATEWAY_RATE_LIMIT_PER_MIN:-300}
+    ports:
+      - "${BLOG_FRONTEND_BIND:-127.0.0.1}:${BLOG_FRONTEND_PORT:-4321}:8080"
+    networks:
+      - edge
+      - internal
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  edge:
+    driver: bridge
+  internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  pg-data:
+  valkey-data:
+  backend-run:

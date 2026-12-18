@@ -1,0 +1,154 @@
+---
+/**
+ * 站点头部：站名、主导航、语言切换、主题切换。
+ *
+ * 可访问性：
+ * - 用 `<nav aria-label>` 标注导航区域；
+ * - 当前页用 `aria-current="page"`；
+ * - 语言切换是普通链接（无 JS 可用），目标语言用其自身语言书写；
+ * - 主题切换的按钮由服务端渲染（禁用 JS 也是可读的），行为由
+ *   `src/scripts/theme-toggle.ts` 增强。该脚本由 Astro 打包成**外部文件**，
+ *   避免 CSP（script-src 'self'）拦截内联脚本。
+ */
+import {
+  LOCALE_LABEL_KEY,
+  type Locale,
+  createTranslator,
+  localePath,
+} from '@/i18n';
+import {PRIMARY_NAV, getSiteInfo, normalizePath} from '@/lib/site';
+
+interface Props {
+  locale: Locale;
+  contentLanguage?: Locale | undefined;
+  /** 默认语言形式的当前路径（英文页传去掉 /en 的路径）。 */
+  currentPath: string;
+  /** 当页面正文语言与界面语言不同时，用来给导航区显式标注其自身语言。 */
+  language?: Locale | undefined;
+}
+
+const {locale, currentPath, contentLanguage, language} = Astro.props;
+const {t} = createTranslator(locale);
+const site = await getSiteInfo();
+
+const normalized = normalizePath(currentPath);
+const otherLocale: Locale = locale === 'zh-CN' ? 'en' : 'zh-CN';
+const themeOptions: Array<{mode: 'light' | 'dark' | 'system'; label: string}> =
+  [
+    {mode: 'light', label: t('common.theme.light')},
+    {mode: 'dark', label: t('common.theme.dark')},
+    {mode: 'system', label: t('common.theme.system')},
+  ];
+
+type NavIcon = {font: 'font-awesome' | 'nerd-fonts'; glyph: string};
+
+const icons: Record<string, NavIcon | undefined> = {
+  '/': {font: 'font-awesome', glyph: '\uf015'},
+  '/articles': {font: 'font-awesome', glyph: '\uf02d'},
+  '/categories': {font: 'font-awesome', glyph: '\uf07b'},
+  '/archive': {font: 'nerd-fonts', glyph: '\uf411'},
+  '/search': {font: 'nerd-fonts', glyph: '\uf422'},
+};
+const rssIcon: NavIcon = {font: 'font-awesome', glyph: '\uf09e'};
+
+function isActive(href: string): boolean {
+  if (href === '/') {
+    return normalized === '/';
+  }
+  return normalized === href || normalized.startsWith(`${href}/`);
+}
+---
+
+<div class="butterfly-nav" lang={language}>
+  <a href={localePath('/', locale)} class="butterfly-nav__brand">
+    {site.title}
+  </a>
+
+  <nav aria-label={t('common.nav.label')} class="butterfly-nav__links">
+    {PRIMARY_NAV.map(item => {
+      const icon = icons[item.href];
+      return (
+        <a
+          href={localePath(item.href, locale)}
+          aria-current={isActive(item.href) ? 'page' : undefined}
+          data-active={isActive(item.href) ? 'true' : undefined}
+        >
+          {icon && (
+            <span data-nav-icon={icon.font} aria-hidden="true">
+              {icon.glyph}
+            </span>
+          )}
+          {t(item.labelKey)}
+        </a>
+      );
+    })}
+    <a
+      href={localePath('/rss.xml', locale)}
+      rel="alternate"
+      type="application/rss+xml"
+    >
+      <span data-nav-icon={rssIcon.font} aria-hidden="true">
+        {rssIcon.glyph}
+      </span>
+      {t('common.nav.rss')}
+    </a>
+  </nav>
+
+  <div class="butterfly-nav__tools">
+    <a
+      href={localePath(normalized, otherLocale)}
+      hreflang={contentLanguage ? undefined : otherLocale}
+      lang={otherLocale}
+      aria-label={t('common.lang.switchTo', {
+        lang: t(LOCALE_LABEL_KEY[otherLocale]),
+      })}
+    >
+      {t(LOCALE_LABEL_KEY[otherLocale])}
+    </a>
+    <div
+      class="theme-toggle"
+      data-theme-toggle
+      role="group"
+      aria-label={t('common.theme.label')}
+    >
+      {themeOptions.map(option => (
+        <button
+          type="button"
+          class="theme-toggle__button"
+          data-theme-option={option.mode}
+          aria-pressed="false"
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  </div>
+</div>
+
+<!-- 主题切换的行为增强：Astro 会把它打包成外部模块文件（不是内联脚本），满足 CSP。 -->
+<script>
+  import '@/scripts/theme-toggle';
+</script>
+
+<style>
+  .butterfly-nav__links > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.36em;
+  }
+
+  .butterfly-nav__links [data-nav-icon] {
+    display: inline-block;
+    width: 1em;
+    text-align: center;
+    line-height: 1;
+  }
+
+  .butterfly-nav__links [data-nav-icon='font-awesome'] {
+    font-family: 'Blog Navigation Solid';
+  }
+
+  .butterfly-nav__links [data-nav-icon='nerd-fonts'] {
+    font-family: 'Blog Navigation Symbols';
+  }
+</style>

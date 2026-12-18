@@ -1,0 +1,95 @@
+{
+  "home": {
+    "latestTitle": "最新文章",
+    "latestDescription": "近期更新的文章与笔记。",
+    "viewAll": "查看全部文章",
+    "empty": "还没有已发布的文章。"
+  },
+  "articles": {
+    "title": "文章",
+    "description": "全部已发布文章，按发布时间倒序。",
+    "empty": "还没有已发布的文章。",
+    "count": "共 {count} 篇文章",
+    "allCategories": "全部分类"
+  },
+  "article": {
+    "edit": "修改文章",
+    "publishedOn": "发布于",
+    "updatedOn": "更新于",
+    "author": "作者",
+    "category": "分类",
+    "readingTime": "约 {minutes} 分钟阅读",
+    "views": "{count} 次阅读",
+    "tableOfContents": "目录",
+    "comments": "评论",
+    "backToArticles": "返回文章列表",
+    "noCategory": "未分类",
+    "anonymousAuthor": "佚名",
+    "movedNotice": "文章已移动到新地址。",
+    "diagramSource": "图表源码"
+  },
+  "categories": {
+    "title": "分类",
+    "description": "按主题浏览文章。",
+    "empty": "还没有分类。",
+    "articleCount": "{count} 篇"
+  },
+  "category": {
+    "articlesIn": "“{name}”下的文章",
+    "empty": "这个分类下还没有已发布的文章。",
+    "backToCategories": "返回分类总览"
+  },
+  "archive": {
+    "title": "归档",
+    "description": "按年月浏览全部文章。",
+    "empty": "还没有可归档的文章。",
+    "monthHeading": "{year} 年 {month} 月",
+    "countInMonth": "{count} 篇"
+  },
+  "pages": {
+    "notFound": "页面不存在"
+  },
+  "comments": {
+    "title": "评论",
+    "description": "共 {count} 条评论",
+    "empty": "还没有评论，欢迎来发表第一条。",
+    "loading": "正在加载评论…",
+    "error": "评论加载失败。",
+    "formTitle": "发表评论",
+    "formContent": "评论内容",
+    "formPlaceholder": "评论支持行内代码和多行代码。",
+    "contentRequired": "请输入 1 至 10,000 个字符。",
+    "submitError": "评论提交失败，请稍后重试。",
+    "permissionRequired": "当前账号没有发表评论的权限。",
+    "loadMore": "加载更多评论",
+    "formSubmit": "提交评论",
+    "formSubmitting": "正在提交…",
+    "formSuccess": "评论已提交。",
+    "formSuccessPending": "评论已提交，等待审核后显示。",
+    "loginRequired": "登录后才能发表评论。",
+    "loginCta": "去登录",
+    "reply": "回复",
+    "replyTo": "回复 {name}",
+    "cancelReply": "取消回复",
+    "pendingBadge": "待审核",
+    "closed": "该文章已关闭评论。",
+    "depthHint": "最多支持两级回复。",
+    "loginToComment": "登录后可以发表评论。",
+    "login": "去登录",
+    "placeholder": "写下你的评论…（支持 Markdown 子集）",
+    "submit": "发表评论",
+    "submitting": "正在发表…",
+    "posted": "评论已发表。",
+    "emptyContent": "评论内容不能为空。",
+    "needVerify": "请先完成邮箱验证后再评论。",
+    "tooMany": "发表太频繁，请稍后再试。",
+    "authorAnonymized": "匿名读者"
+  },
+  "rss": {
+    "titleSuffix": "RSS 订阅",
+    "description": "最新文章的 RSS 订阅源。"
+  },
+  "search": {
+    "hint": "搜索由后端完成，支持标题与正文匹配。"
+  }
+}

@@ -1,0 +1,78 @@
+---
+import {type Locale, createTranslator, localePath} from '@/i18n';
+import {formatTimeField} from '@/lib/datetime';
+import {loadCategories, loadHome} from '@/lib/pages/loaders';
+import {getSiteInfo} from '@/lib/site';
+
+interface Props {
+  locale: Locale;
+}
+
+const {locale} = Astro.props;
+const {t} = createTranslator(locale);
+const [site, {articles}, categories] = await Promise.all([
+  getSiteInfo(),
+  loadHome(),
+  loadCategories(),
+]);
+---
+
+<aside class="butterfly-aside" aria-label={site.title}>
+  <section class="butterfly-panel butterfly-profile">
+    <img src="/favicon.svg" alt="" width="76" height="76" />
+    <h2>{site.title}</h2>
+    {site.description && <p>{site.description}</p>}
+    <div class="butterfly-profile__links">
+      <a href={localePath('/articles', locale)}>{t('common.nav.articles')}</a>
+      <a href={localePath('/categories', locale)}>
+        {t('common.nav.categories')}
+      </a>
+      <a href={localePath('/archive', locale)}>{t('common.nav.archive')}</a>
+    </div>
+    <a class="butterfly-profile__rss" href={localePath('/rss.xml', locale)}>
+      {t('common.nav.rss')}
+    </a>
+  </section>
+
+  {articles.length > 0 && (
+    <section class="butterfly-panel butterfly-widget">
+      <h2>{t('blog.home.latestTitle')}</h2>
+      <ul>
+        {articles.slice(0, 4).map(article => (
+          <li>
+            <a href={localePath(`/articles/${article.slug}`, locale)}>
+              {article.title}
+            </a>
+            {article.published_at && (
+              <time datetime={article.published_at}>
+                {formatTimeField(article, 'published_at', locale, {
+                  withTime: false,
+                })}
+              </time>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {categories.length > 0 && (
+    <section class="butterfly-panel butterfly-widget">
+      <h2>{t('common.nav.categories')}</h2>
+      <ul>
+        {categories.slice(0, 6).map(category => (
+          <li class="butterfly-widget__category">
+            <a href={localePath(`/categories/${category.slug}`, locale)}>
+              {category.name}
+            </a>
+            <span>
+              {t('blog.categories.articleCount', {
+                count: category.article_count,
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</aside>

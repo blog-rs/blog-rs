@@ -1,0 +1,86 @@
+# ============================================================================
+# justfile —— `just` 任务入口
+#
+# 定位：**只是 Makefile 的薄封装**，真正的逻辑全部在 Makefile 里
+# （容器运行时选择、构建参数、端口、环境变量都在那边维护）。
+# 这样做的目的是避免 just 与 make 两套实现逐渐漂移：
+# 要改行为请改 Makefile，这里只负责转发，不重复实现。
+#
+# 用法：
+#   just              # 等价于 `just help`
+#   just check        # 格式检查 + clippy + 测试
+#   just openapi      # 由真实路由重新生成 openapi.json
+#
+# 前置条件：已安装 `just` 与 `make`；compose-* 还需要 `docker compose`。
+# ============================================================================
+
+# 列出所有可用 recipe（放在最前面，因此也是默认入口）
+help:
+    @just --list
+
+# ---------------------------------------------------------------- 转发 Makefile
+
+# 启动 PostgreSQL 与 Valkey（Apple container；会重建容器，数据清空）
+db-up:
+    @make db-up
+
+# 停止并删除数据库容器
+db-down:
+    @make db-down
+
+# 重建全新数据库（= db-down + db-up）
+db-reset:
+    @make db-reset
+
+# 对当前数据库执行迁移（等价于 cargo run -- --migrate）
+migrate:
+    @make migrate
+
+# 启动服务（dev 模式）
+run:
+    @make run
+
+# 格式 + clippy + 单元测试（本机可完全验证）
+check:
+    @make check
+
+# 构建并启动整栈（Apple container 流程）
+stack-up:
+    @make stack-up
+
+# 只（重新）启动后端容器，不动数据库
+stack-run:
+    @make stack-run
+
+# 校验整栈：healthz / readyz / openapi
+stack-verify:
+    @make stack-verify
+
+# 格式化（cargo fmt --all）
+fmt:
+    @make fmt
+
+# ---------------------------------------------------------------- Makefile 没有的目标
+
+# 注意：Makefile 目前只提供合并目标 `check`（fmt + clippy + test），
+# 没有单独的 `clippy` / `test` 目标，无法直接 `make clippy`；
+# 因此这两条直接调 cargo，参数与 Makefile 的 `check` 保持一致。
+# 若 Makefile 之后补上 clippy / test 目标，请改成 `make clippy` / `make test`。
+clippy:
+    cargo clippy --all-targets -- -D warnings
+
+# 运行全部测试（等价于 `make check` 的最后一步）
+test:
+    cargo test
+
+# 由真实路由生成 openapi.json（不要手工编辑它）
+openapi:
+    cargo run --example dump-openapi
+
+# 起整栈（Docker Compose；与 Makefile 的 Apple container 流程并行，二选一，勿同时启动）
+compose-up:
+    docker compose up -d --build
+
+# 停整栈并删除容器（命名 volume 会保留数据；要连数据一起清用 docker compose down -v）
+compose-down:
+    docker compose down

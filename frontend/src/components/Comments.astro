@@ -1,0 +1,192 @@
+---
+import {type Locale, createTranslator, localePath} from '@/i18n';
+import {formatTimeField} from '@/lib/datetime';
+import type {Comment} from '@/lib/api/types';
+import {codeWindowLabels} from '@/lib/markdown/code-window-labels';
+import '@/styles/comment-code.css';
+import {renderCommentMarkdown} from '@/lib/markdown/comments';
+
+interface Props {
+  locale: Locale;
+  article: {id: string; slug: string};
+  comments: Comment[];
+  /** 评论功能是否被文章关闭。 */
+  closed?: boolean;
+}
+
+const {locale, article, comments, closed = false} = Astro.props;
+const {t} = createTranslator(locale);
+const loginQuery = new URLSearchParams({
+  next: `${localePath(`/articles/${article.slug}`, locale)}#comments`,
+});
+const labels = {
+  code: codeWindowLabels(locale),
+  count: t('blog.comments.description', {count: '{count}'}),
+  authorAnonymized: t('common.comment.authorAnonymized'),
+  replyTo: t('blog.comments.replyTo', {name: '{name}'}),
+  contentRequired: t('blog.comments.contentRequired'),
+  submitError: t('blog.comments.submitError'),
+  permissionRequired: t('blog.comments.permissionRequired'),
+  emailVerificationRequired: t('errors.emailVerificationRequired'),
+  posted: t('blog.comments.formSuccess'),
+  pending: t('blog.comments.formSuccessPending'),
+};
+
+const rendered = new Map(
+  await Promise.all(
+    comments.map(
+      async comment =>
+        [
+          comment.id,
+          await renderCommentMarkdown(comment.content_md, labels.code),
+        ] as const,
+    ),
+  ),
+);
+
+// 两层结构：顶层评论 + 它的回复（后端最多两级）。
+const topLevel = comments.filter(comment => comment.parent_id === null);
+const repliesOf = (parentId: string): Comment[] =>
+  comments.filter(comment => comment.parent_id === parentId);
+---
+
+<section
+  id="comments"
+  class="mt-12 border-t border-border pt-6"
+  aria-labelledby="comments-heading"
+  data-article-id={article.id}
+  data-locale={locale}
+  data-labels={JSON.stringify(labels)}
+>
+  <h2 id="comments-heading" class="text-xl font-semibold">
+    {t('blog.comments.title')}
+    <span class="text-base font-normal text-fg-muted" data-comments-count>
+      {t('blog.comments.description', {count: comments.length})}
+    </span>
+  </h2>
+
+  {closed && (
+    <p class="text-fg-muted" data-comments-closed="true">
+      {t('blog.comments.closed')}
+    </p>
+  )}
+
+  <p
+    class="mt-2 text-fg-muted"
+    data-comments-empty
+    hidden={topLevel.length > 0}
+  >
+    {t('blog.comments.empty')}
+  </p>
+  <ul class="mt-3 list-none space-y-4 p-0" data-comments-list>
+    {topLevel.map(comment => (
+      <li class="card p-4">
+        <p class="m-0 flex flex-wrap items-center gap-x-3 text-sm text-fg-muted">
+          <strong class="font-medium text-fg">
+            {comment.author?.display_name ??
+              comment.author?.username ??
+              t('common.comment.authorAnonymized')}
+          </strong>
+          {formatTimeField(comment, 'created_at', locale) && (
+            <time datetime={comment.created_at ?? undefined}>
+              {formatTimeField(comment, 'created_at', locale)}
+            </time>
+          )}
+          {comment.status === 'pending' && (
+            <span class="badge">{t('blog.comments.pendingBadge')}</span>
+          )}
+        </p>
+        <div class="prose mt-1" set:html={rendered.get(comment.id)} />
+
+        {repliesOf(comment.id).length > 0 && (
+          <ul class="mt-4 ms-4 list-none space-y-3 border-s border-border ps-4">
+            {repliesOf(comment.id).map(reply => (
+              <li>
+                <p class="m-0 flex flex-wrap items-center gap-x-3 text-sm text-fg-muted">
+                  <strong class="font-medium text-fg">
+                    {reply.author?.display_name ??
+                      reply.author?.username ??
+                      t('common.comment.authorAnonymized')}
+                  </strong>
+                  {formatTimeField(reply, 'created_at', locale) && (
+                    <time datetime={reply.created_at ?? undefined}>
+                      {formatTimeField(reply, 'created_at', locale)}
+                    </time>
+                  )}
+                </p>
+                <div class="prose mt-1" set:html={rendered.get(reply.id)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </li>
+    ))}
+  </ul>
+
+  <p class="mt-3 text-fg-muted" role="status" data-comments-load-error hidden>
+    {t('blog.comments.error')}
+  </p>
+  <button type="button" class="btn mt-3" data-comments-more hidden>
+    {t('blog.comments.loadMore')}
+  </button>
+
+  {!closed && (
+    <>
+      <div class="card mt-5 p-4" data-comments-login>
+        <p class="mb-2">{t('blog.comments.loginRequired')}</p>
+        <a class="btn" href={`/admin/login?${loginQuery}`}>
+          {t('blog.comments.loginCta')}
+        </a>
+      </div>
+
+      <form class="card mt-5 p-4" data-comment-form hidden>
+        <h3 class="mb-2 text-lg font-semibold">
+          {t('blog.comments.formTitle')}
+        </h3>
+        <p class="mb-2 text-sm text-fg-muted" data-comment-reply-context hidden>
+          <span data-comment-reply-label></span>
+          <button type="button" class="btn ms-2" data-comment-cancel>
+            {t('blog.comments.cancelReply')}
+          </button>
+        </p>
+        <label for="comment-content" class="font-medium">
+          {t('blog.comments.formContent')}
+        </label>
+        <textarea
+          id="comment-content"
+          class="field mt-1 mb-3 block"
+          rows="4"
+          required
+          placeholder={t('blog.comments.formPlaceholder')}
+          data-comment-input
+        ></textarea>
+        <button type="submit" class="btn btn-primary">
+          {t('blog.comments.formSubmit')}
+        </button>
+        <p class="mt-2 text-danger" role="alert" data-comment-error hidden></p>
+      </form>
+      <p class="mt-2 text-fg-muted" role="status" data-comment-result></p>
+    </>
+  )}
+
+  <template data-comment-item>
+    <li>
+      <p class="m-0 flex flex-wrap items-center gap-x-3 text-sm text-fg-muted">
+        <strong class="font-medium text-fg" data-comment-author></strong>
+        <time data-comment-time hidden></time>
+        <span class="badge" data-comment-pending hidden>
+          {t('blog.comments.pendingBadge')}
+        </span>
+      </p>
+      <div class="prose mt-1" data-comment-body></div>
+      <button type="button" class="btn mt-2" data-comment-reply hidden>
+        {t('blog.comments.reply')}
+      </button>
+      <ul
+        class="mt-4 ms-4 list-none space-y-3 border-s border-border ps-4"
+        data-comment-children
+        hidden
+      ></ul>
+    </li>
+  </template>
+</section>

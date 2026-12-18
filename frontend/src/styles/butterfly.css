@@ -1,0 +1,318 @@
+@import './butterfly-header.css';
+@import './butterfly-content.css';
+.butterfly-aside {
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.butterfly-profile {
+  padding: 1.5rem 1.2rem 1.25rem;
+  text-align: center;
+}
+
+.butterfly-profile img {
+  width: 4.75rem;
+  height: 4.75rem;
+  margin: 0 auto 0.75rem;
+  border-radius: 50%;
+  background: #2f5bd7;
+}
+
+.butterfly-profile h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.butterfly-profile p {
+  margin: 0.2rem 0 0;
+  color: var(--fg-muted);
+  font-size: 0.875rem;
+}
+
+.butterfly-profile__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 0.35rem 0.6rem;
+  margin: 0.95rem 0;
+  font-size: 0.875rem;
+}
+
+.butterfly-profile__links a,
+.butterfly-widget a {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.butterfly-profile__links a:hover,
+.butterfly-widget a:hover {
+  color: var(--butterfly-link);
+  text-decoration: underline;
+}
+
+.butterfly-profile__rss {
+  display: block;
+  padding: 0.36rem 0.6rem;
+  border-radius: 0.45rem;
+  background: var(--butterfly-action);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.butterfly-profile__rss:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.butterfly-widget {
+  padding: 1.05rem 1.2rem;
+}
+
+.butterfly-widget h2 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.butterfly-widget ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.butterfly-widget li {
+  padding: 0.5rem 0;
+  line-height: 1.4;
+}
+
+.butterfly-widget li + li {
+  border-block-start: 1px dashed var(--border);
+}
+
+.butterfly-widget li a {
+  font-size: 0.875rem;
+}
+
+.butterfly-widget time,
+.butterfly-widget li span {
+  display: block;
+  margin-top: 0.12rem;
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+}
+
+.butterfly-widget__category {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+.butterfly-widget__category span {
+  flex-shrink: 0;
+}
+
+.butterfly-toc--side {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.2rem;
+}
+
+.butterfly-toc--inline {
+  display: none;
+  margin-bottom: 1.6rem;
+  padding: 0.85rem 1rem;
+  border-inline-start: 3px solid var(--butterfly-blue);
+  background: var(--surface-muted);
+}
+
+.butterfly-toc ul {
+  margin-block-start: 0.45rem;
+}
+
+.butterfly-toc li {
+  overflow-wrap: anywhere;
+}
+
+.butterfly-timeline {
+  margin-inline-start: 0.35rem;
+  padding-inline-start: 1.5rem;
+  border-inline-start: 2px solid var(--butterfly-blue);
+}
+
+.butterfly-timeline section {
+  position: relative;
+  padding-block-end: 1.65rem;
+}
+
+.butterfly-timeline section:last-child {
+  padding-block-end: 0;
+}
+
+.butterfly-timeline section::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-start: -1.88rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 2px solid var(--butterfly-link);
+  border-radius: 50%;
+  background: var(--butterfly-panel);
+}
+
+.butterfly-timeline li {
+  padding-block: 0.4rem;
+  border-block-end: 1px dashed var(--border);
+}
+
+.butterfly-category {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  transition: border-color 180ms ease;
+}
+
+.butterfly-category:hover,
+.butterfly-category:focus-within {
+  border-color: var(--butterfly-blue);
+}
+
+.butterfly-not-found {
+  padding-block: clamp(2rem, 8vw, 6rem);
+  text-align: center;
+}
+
+.butterfly-footer {
+  padding: 1.9rem 1rem;
+  background: #14557e;
+  color: #fff;
+  font-size: 0.875rem;
+}
+
+.butterfly-footer__inner {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.butterfly-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 1rem;
+}
+
+.butterfly-admin .admin-header {
+  background: #123d5b;
+  color: #fff;
+}
+
+.butterfly-admin .admin-header__brand,
+.butterfly-admin .admin-header__right > span {
+  color: inherit;
+}
+
+.butterfly-admin .admin-nav {
+  background: var(--butterfly-panel);
+}
+
+.butterfly-admin .admin-nav__link[data-active='true'],
+.butterfly-admin .btn-primary {
+  background: var(--butterfly-action);
+  border-color: var(--butterfly-action);
+  color: #fff;
+}
+
+.butterfly-admin .btn-primary:hover:not(:disabled) {
+  background: #115583;
+}
+
+.butterfly-admin .card {
+  border-radius: var(--butterfly-radius);
+  box-shadow: var(--butterfly-shadow);
+}
+
+.butterfly-admin:has(.admin-login) {
+  background:
+    linear-gradient(rgb(5 22 38 / 0.54), rgb(5 22 38 / 0.72)),
+    url('/butterfly/alpine-lake.webp') center / cover no-repeat #123d5b;
+}
+
+.butterfly-admin .admin-login {
+  background: var(--butterfly-panel);
+}
+
+@media (max-width: 60rem) {
+  .butterfly-main--split,
+  .butterfly-reading--with-toc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .butterfly-aside {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    align-items: start;
+  }
+
+  .butterfly-toc--inline {
+    display: block;
+  }
+
+  .butterfly-toc--side {
+    display: none;
+  }
+}
+
+@media (max-width: 44rem) {
+  .butterfly-nav__links {
+    order: 1;
+    width: 100%;
+    gap: 0.35rem 0.8rem;
+  }
+
+  .butterfly-nav__tools {
+    gap: 0.3rem 0.6rem;
+  }
+
+  .butterfly-hero__copy {
+    padding-block: 2.5rem 3.25rem;
+  }
+
+  .butterfly-hero--home {
+    min-height: clamp(25rem, 65svh, 38rem);
+  }
+
+  .butterfly-hero--home .butterfly-hero__copy {
+    padding-block: 2rem 4.4rem;
+  }
+
+  .butterfly-post,
+  .butterfly-post-list > li:nth-child(even) .butterfly-post {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .butterfly-post__cover,
+  .butterfly-post-list > li:nth-child(even) .butterfly-post__cover {
+    height: clamp(8rem, 40vw, 12rem);
+    grid-column: 1;
+    grid-row: 1;
+    border-radius: var(--butterfly-radius) var(--butterfly-radius) 0 0;
+  }
+
+  .butterfly-post-list > li:nth-child(even) .butterfly-post__copy {
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .butterfly-post,
+  .butterfly-post__cover img,
+  .butterfly-category {
+    transition: none;
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "site": {
+    "skipToContent": "Skip to content",
+    "tagline": "Notes and reflections",
+    "description": "A personal blog: articles, essays and notes.",
+    "titleSeparator": " · "
+  },
+  "nav": {
+    "label": "Main navigation",
+    "home": "Home",
+    "articles": "Articles",
+    "categories": "Categories",
+    "archive": "Archive",
+    "search": "Search",
+    "admin": "Admin",
+    "rss": "RSS feed"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "toggle": "Toggle theme"
+  },
+  "lang": {
+    "label": "Language",
+    "zhCN": "简体中文",
+    "en": "English",
+    "switchTo": "Switch to {lang}",
+    "current": "Current language: {lang}"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "previous": "Previous",
+    "next": "Next",
+    "end": "You have reached the end",
+    "firstPage": "This is the first page"
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Type keywords and press Enter",
+    "submit": "Search",
+    "resultsFor": "Results for “{query}”",
+    "resultsCount": "{count} results",
+    "empty": "No matching articles were found.",
+    "prompt": "Type keywords to start searching.",
+    "loading": "Searching…",
+    "clear": "Clear keywords"
+  },
+  "footer": {
+    "rss": "RSS",
+    "sitemap": "Sitemap",
+    "copyright": "© {year} {site}",
+    "builtWith": "Static site built with Astro"
+  },
+  "date": {
+    "justNow": "just now",
+    "minutesAgo": "{count} minutes ago",
+    "hoursAgo": "{count} hours ago",
+    "daysAgo": "{count} days ago",
+    "monthsAgo": "{count} months ago",
+    "yearsAgo": "{count} years ago",
+    "unknown": "Unknown time",
+    "rangeSeparator": "to"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "heading": "404 · This page does not exist",
+    "description": "The link may be broken, or the content may have moved.",
+    "backHome": "Back to home",
+    "backArticles": "Browse all articles"
+  },
+  "outbound": {
+    "title": "Confirm external link",
+    "description": "You are leaving this site. Check the destination before continuing.",
+    "continue": "Continue to site",
+    "cancel": "Return to blog",
+    "unavailable": "This destination cannot be opened."
+  },
+  "error": {
+    "title": "Something went wrong",
+    "description": "The request could not be completed. Please try again later.",
+    "retry": "Retry",
+    "backHome": "Back to home",
+    "requestId": "Request id: {id}"
+  },
+  "a11y": {
+    "loading": "Loading",
+    "opensInNewWindow": "opens in a new window",
+    "required": "required",
+    "errorSummary": "The form contains {count} errors",
+    "externalLink": "External link"
+  },
+  "action": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "close": "Close",
+    "confirm": "Confirm",
+    "back": "Back",
+    "refresh": "Refresh",
+    "reset": "Reset",
+    "expandCode": "Expand code",
+    "collapseCode": "Collapse code",
+    "copy": "Copy",
+    "copied": "Copied",
+    "search": "Search",
+    "submit": "Submit",
+    "retry": "Retry",
+    "apply": "Apply",
+    "clear": "Clear",
+    "viewAll": "View all"
+  },
+  "state": {
+    "loading": "Loading…",
+    "empty": "Nothing here yet",
+    "error": "Failed to load",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "unauthorized": "Sign-in required"
+  },
+  "comment": {
+    "authorAnonymized": "Deleted user",
+    "replyTo": "Reply to {name}"
+  },
+  "units": {
+    "minutesRead": "{count} min read",
+    "views": "{count} views",
+    "articles": "{count} articles"
+  },
+  "yes": "Yes",
+  "no": "No",
+  "none": "None",
+  "unknown": "Unknown",
+  "id": "ID",
+  "actions": "Actions",
+  "required": "Required",
+  "optional": "Optional",
+  "all": "All",
+  "total": "{count} total",
+  "of": "Page {current} of {total}",
+  "readOnly": "Read-only",
+  "copyFailed": "Copy failed. Please select the text manually.",
+  "loadMore": "Load more"
+}

@@ -1,0 +1,91 @@
+/* ---------------------------------------------------------------- 后台：设置 / 权限 */
+
+/* 一行一个设置：左侧标签 + 说明 + 原始键，右侧控件。窄屏自动堆叠。 */
+.admin-settings-list {
+  display: grid;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.admin-setting-row {
+  display: grid;
+  gap: 0.5rem 1rem;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-setting-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.admin-setting-row__label {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.admin-setting-row__control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.admin-setting-row__control .field {
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .admin-setting-row {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-setting-row__control {
+    justify-content: flex-start;
+  }
+}
+
+/* 权限选择器：按资源分组，组间留白，行内可切 allow/deny。 */
+.admin-permission-group {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.admin-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.btn-small {
+  padding: 0.0625rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+/* 评论里的 Markdown：比正文更紧凑。 */
+.prose--comment {
+  font-size: 0.95rem;
+}
+
+.prose--comment > :first-child {
+  margin-top: 0;
+}
+
+.prose--comment > :last-child {
+  margin-bottom: 0;
+}
+
+/* 设置行里的原始键名：做成小徽标，别看起来像输入框 */
+.admin-setting-row__label code {
+  display: inline-block;
+  width: fit-content;
+  padding: 0 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 0.75rem;
+}

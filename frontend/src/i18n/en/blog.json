@@ -1,0 +1,95 @@
+{
+  "home": {
+    "latestTitle": "Latest articles",
+    "latestDescription": "Recently published articles and notes.",
+    "viewAll": "View all articles",
+    "empty": "No articles have been published yet."
+  },
+  "articles": {
+    "title": "Articles",
+    "description": "Every published article, newest first.",
+    "empty": "No articles have been published yet.",
+    "count": "{count} articles",
+    "allCategories": "All categories"
+  },
+  "article": {
+    "edit": "Edit article",
+    "publishedOn": "Published",
+    "updatedOn": "Updated",
+    "author": "Author",
+    "category": "Category",
+    "readingTime": "About {minutes} min read",
+    "views": "{count} views",
+    "tableOfContents": "Contents",
+    "comments": "Comments",
+    "backToArticles": "Back to the article list",
+    "noCategory": "Uncategorised",
+    "anonymousAuthor": "Anonymous",
+    "movedNotice": "This article has moved to a new address.",
+    "diagramSource": "Diagram source"
+  },
+  "categories": {
+    "title": "Categories",
+    "description": "Browse articles by topic.",
+    "empty": "No categories yet.",
+    "articleCount": "{count}"
+  },
+  "category": {
+    "articlesIn": "Articles in “{name}”",
+    "empty": "No published articles in this category yet.",
+    "backToCategories": "Back to all categories"
+  },
+  "archive": {
+    "title": "Archive",
+    "description": "Every article by year and month.",
+    "empty": "Nothing to archive yet.",
+    "monthHeading": "{month}/{year}",
+    "countInMonth": "{count}"
+  },
+  "pages": {
+    "notFound": "Page not found"
+  },
+  "comments": {
+    "title": "Comments",
+    "description": "{count} comments",
+    "empty": "No comments yet — be the first to write one.",
+    "loading": "Loading comments…",
+    "error": "Failed to load comments.",
+    "formTitle": "Leave a comment",
+    "formContent": "Comment",
+    "formPlaceholder": "Comments support inline code and code blocks.",
+    "contentRequired": "Enter between 1 and 10,000 characters.",
+    "submitError": "Could not post your comment. Please try again.",
+    "permissionRequired": "Your account does not have permission to comment.",
+    "loadMore": "Load more comments",
+    "formSubmit": "Post comment",
+    "formSubmitting": "Posting…",
+    "formSuccess": "Your comment has been posted.",
+    "formSuccessPending": "Your comment was submitted and awaits moderation.",
+    "loginRequired": "Sign in to leave a comment.",
+    "loginCta": "Sign in",
+    "reply": "Reply",
+    "replyTo": "Reply to {name}",
+    "cancelReply": "Cancel reply",
+    "pendingBadge": "Pending review",
+    "closed": "Comments are closed on this article.",
+    "depthHint": "Replies are limited to two levels.",
+    "loginToComment": "Sign in to leave a comment.",
+    "login": "Sign in",
+    "placeholder": "Write a comment… (limited Markdown)",
+    "submit": "Post comment",
+    "submitting": "Posting…",
+    "posted": "Comment posted.",
+    "emptyContent": "Comment cannot be empty.",
+    "needVerify": "Verify your email before commenting.",
+    "tooMany": "Too many comments; try again later.",
+    "authorAnonymized": "Anonymous reader"
+  },
+  "rss": {
+    "titleSuffix": "RSS feed",
+    "description": "RSS feed of the latest articles."
+  },
+  "search": {
+    "hint": "Search runs on the backend and matches titles and bodies."
+  }
+}

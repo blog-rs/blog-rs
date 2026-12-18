@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "blog",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "frontend/scripts/mock-api-server.mjs",
+        "--static",
+        "frontend/dist",
+        "--port",
+        "4321"
+      ],
+      "port": 4321
+    }
+  ]
+}

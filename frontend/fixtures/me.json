@@ -1,0 +1,33 @@
+{
+  "data": {
+    "id": "usr-0000-0000-0000-000000000001",
+    "username": "admin",
+    "email": "admin@example.com",
+    "display_name": "站长",
+    "avatar_url": null,
+    "bio": "后端工程师，写 Rust 与 PostgreSQL。",
+    "group": "root",
+    "status": "active",
+    "timezone": "Asia/Shanghai",
+    "email_verified_at": "2026-03-01T00:00:00Z",
+    "two_factor": {
+      "totp_enabled": true,
+      "email_enabled": false
+    },
+    "last_login_at": "2026-10-11T02:00:00Z",
+    "created_at": "2026-03-01T00:00:00Z",
+    "permissions": {
+      "post": {
+        "own": "F",
+        "other": "F"
+      },
+      "comment": {
+        "own": "F",
+        "other": "F"
+      }
+    },
+    "is_admin": true,
+    "ban": null
+  },
+  "meta": {}
+}

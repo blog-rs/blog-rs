@@ -1,0 +1,41 @@
+{
+  "data": [
+    {
+      "key": "root",
+      "name": "Root",
+      "description": "内置最高权限，忽略角色与个人覆盖",
+      "is_system": true
+    },
+    {
+      "key": "superadmin",
+      "name": "Superadmin",
+      "description": "站点设置、审计与管理员任命",
+      "is_system": true
+    },
+    {
+      "key": "admin",
+      "name": "Admin",
+      "description": "内容与用户的日常管理",
+      "is_system": true
+    },
+    {
+      "key": "author",
+      "name": "Author",
+      "description": "Member plus writing and managing own articles",
+      "is_system": true
+    },
+    {
+      "key": "member",
+      "name": "Member",
+      "description": "reader 加评论、点赞与收藏",
+      "is_system": true
+    },
+    {
+      "key": "reader",
+      "name": "Reader",
+      "description": "阅读已发布内容并管理自己的资料",
+      "is_system": true
+    }
+  ],
+  "meta": {}
+}
