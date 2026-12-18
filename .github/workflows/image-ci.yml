@@ -24,7 +24,7 @@ jobs:
       TRIVY_IMAGE: >-
         aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Trivy on the runner
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
@@ -58,12 +58,12 @@ jobs:
           (cd artifacts/images && sha256sum blog-backend.tar.gz blog-frontend.tar.gz > SHA256SUMS)
       - name: Retain SBOMs and scan reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: image-security
           path: artifacts/image-security/
       - name: Upload packaged Docker images
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: blog-images
           path: artifacts/images/
@@ -77,7 +77,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: blog-images
           path: artifacts/images
