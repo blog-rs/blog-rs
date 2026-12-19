@@ -96,11 +96,14 @@ jobs:
           set -euo pipefail
           cd artifacts/images
           archive="${SERVICE}.tar.gz"
-          awk -v file="$archive" '$2 == file' SHA256SUMS | sha256sum --check -
+          checksum=$(awk -v file="$archive" '$2 == file' SHA256SUMS)
+          test -n "$checksum"
+          sha256sum --check - <<< "$checksum"
           docker load -i "$archive"
           target="ghcr.io/${GITHUB_REPOSITORY_OWNER}/${SERVICE}"
           for tag in "${GITHUB_REF_NAME}-${GITHUB_SHA}" "${GITHUB_REF_NAME}"; do
             docker tag "${SERVICE}:local" "${target}:${tag}"
-            docker push "${target}:${tag}"
+            # Publish only the scanned runner platform. GHCR rejected the index with attestations.
+            docker push --platform linux/amd64 "${target}:${tag}"
             docker buildx imagetools inspect "${target}:${tag}"
           done
