@@ -69,9 +69,13 @@ jobs:
           path: artifacts/images/
 
   publish:
-    name: image / publish-ghcr
+    name: image / publish-ghcr (${{ matrix.service }})
     needs: [scan]
     if: github.event_name == 'push' && github.repository == 'blog-rs/blog-rs'
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [blog-backend, blog-frontend]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -85,15 +89,18 @@ jobs:
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" \
             | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      - name: Load, tag, and push images to GHCR
+      - name: Verify, load, and publish image to GHCR
+        env:
+          SERVICE: ${{ matrix.service }}
         run: |
-          (cd artifacts/images && sha256sum --check SHA256SUMS)
-          docker load -i artifacts/images/blog-backend.tar.gz
-          docker load -i artifacts/images/blog-frontend.tar.gz
-          for svc in blog-backend blog-frontend; do
-            target="ghcr.io/blog-rs/${svc}"
-            docker tag "${svc}:local" "${target}:${{ github.ref_name }}"
-            docker tag "${svc}:local" "${target}:${{ github.ref_name }}-${{ github.sha }}"
-            docker push "${target}:${{ github.ref_name }}"
-            docker push "${target}:${{ github.ref_name }}-${{ github.sha }}"
+          set -euo pipefail
+          cd artifacts/images
+          archive="${SERVICE}.tar.gz"
+          awk -v file="$archive" '$2 == file' SHA256SUMS | sha256sum --check -
+          docker load -i "$archive"
+          target="ghcr.io/${GITHUB_REPOSITORY_OWNER}/${SERVICE}"
+          for tag in "${GITHUB_REF_NAME}-${GITHUB_SHA}" "${GITHUB_REF_NAME}"; do
+            docker tag "${SERVICE}:local" "${target}:${tag}"
+            docker push "${target}:${tag}"
+            docker buildx imagetools inspect "${target}:${tag}"
           done
