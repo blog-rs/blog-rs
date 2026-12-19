@@ -112,6 +112,7 @@ prepare_inventories() {
 #   BLOG_SITE_URL
 #   CARGO_PROFILE_RELEASE_CODEGEN_UNITS
 #   CARGO_PROFILE_RELEASE_LTO
+#   GITHUB_REPOSITORY
 #   NPM_REGISTRY
 # Arguments:
 #   Work directory path.
@@ -121,11 +122,14 @@ build_images() {
   local lto="${CARGO_PROFILE_RELEASE_LTO:-thin}"
   local codegen="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:-1}"
   local registry="${NPM_REGISTRY:-https://registry.npmmirror.com}"
+  local source="https://github.com/${GITHUB_REPOSITORY:-blog-rs/blog-rs}"
 
   docker build --pull --iidfile "${work}/backend.id" \
+    --label "org.opencontainers.image.source=${source}" \
     --build-arg "CARGO_PROFILE_RELEASE_LTO=${lto}" \
     --build-arg "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=${codegen}" backend
   docker build --pull --iidfile "${work}/frontend.id" \
+    --label "org.opencontainers.image.source=${source}" \
     --build-arg "BLOG_DATA_SOURCE=${BLOG_DATA_SOURCE:-api}" \
     --build-arg "BLOG_ENV=${BLOG_ENV:-prod}" \
     --build-arg "BLOG_SITE_URL=${BLOG_SITE_URL:-}" \
