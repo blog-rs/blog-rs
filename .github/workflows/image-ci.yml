@@ -124,6 +124,14 @@ jobs:
           mkdir -p bin
           tar -xzf oras.tgz -C bin oras
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Require an existing public package before publishing
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous"
+          mkdir -p "$DOCKER_CONFIG"
+          oras repo tags "ghcr.io/blog-rs/$SERVICE" > public-tags.txt
+          test -s public-tags.txt
       - name: Log in to GitHub Container Registry
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" \
@@ -153,13 +161,17 @@ jobs:
           for file in *.cdx.json; do layers+=("$file:$type"); done
           sbom=$(oras attach --artifact-type "$type" "$target@$digest" "${layers[@]}" \
             --format go-template --template '{{.digest}}')
+          # Read back the image and its inventories as an unauthenticated user.
+          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous"
+          mkdir -p "$DOCKER_CONFIG"
+          test "$(oras resolve "$target:$tag")" = "$digest"
           oras discover "$target@$digest" --format json --artifact-type "$type" \
             | jq -e --arg id "$sbom" 'any(.referrers[]; .digest == $id)'
           oras pull "$target@$sbom" -o downloaded
           (cd downloaded && sha256sum --check ../SHA256SUMS)
           echo "$target:$tag image $digest SBOM $sbom" | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ "$GITHUB_REF_TYPE" == branch ]]; then
-            oras tag "$target@$digest" "$GITHUB_REF_NAME"
+            oras tag --registry-config "$HOME/.docker/config.json" "$target@$digest" "$GITHUB_REF_NAME"
           fi
           test "$(oras resolve "$target:$GITHUB_REF_NAME")" = "$digest"
 
