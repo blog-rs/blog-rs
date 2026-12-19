@@ -50,3 +50,9 @@ python3 scripts/helm_setup.py blog blog owner owner@example.org
 - 网关设计与安全策略：[frontend/gateway-design.md](https://github.com/blog-rs/docs/blob/dev/frontend/gateway-design.md)
 - 后端 RESTful API 契约：[backend/docs/API.md](backend/docs/API.md)（机器可读：[backend/openapi.json](backend/openapi.json)）
 - 代码分析与修复记录：[docs/code-analysis-report.md](https://github.com/blog-rs/docs/blob/dev/code-analysis-report.md)、[docs/fix-proposals.md](https://github.com/blog-rs/docs/blob/dev/fix-proposals.md)
+
+## GHCR 发布审批
+
+PR 只运行检查。合并到 `dev` 或 `main` 后，在 [Image security](https://github.com/blog-rs/blog-rs/actions/workflows/image-ci.yml) 核对提交与扫描结果。指定管理员选择 **Review deployments**，批准 `public-packages` 后，流水线自动发布前后端镜像及 CycloneDX 清单，并匿名校验摘要。拒绝审批会阻止推送。
+
+版本发布使用与应用清单一致的数字版本标签。先完成同版本 Helm Release，再发布应用 Release。镜像沿用 `ghcr.io/blog-rs/blog-frontend` 和 `ghcr.io/blog-rs/blog-backend` 两个公开包。更换包名需要重新核对可见性。管理员变更时同步更新仓库环境的必需审核人。

@@ -106,6 +106,7 @@ jobs:
       fail-fast: false
       matrix:
         service: [blog-backend, blog-frontend]
+    environment: public-packages
     runs-on: ubuntu-latest
     permissions:
       contents: read
