@@ -1,6 +1,6 @@
 [package]
 name = "blog-backend"
-version = "0.1.0"
+version = "0.0.1-alpha"
 edition = "2024"
 rust-version = "1.94"
 description = "个人博客后端服务（Rust / axum / sqlx / PostgreSQL / Valkey）"

@@ -3,6 +3,7 @@ name: Image security
 on:
   push:
     branches: [dev, main]
+    tags: ['[0-9]+.[0-9]+.[0-9]+*']
   pull_request:
   workflow_dispatch:
 
@@ -25,6 +26,17 @@ jobs:
         aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     steps:
       - uses: actions/checkout@v7
+      - name: Check release versions
+        if: github.ref_type == 'tag'
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, tomllib
+          version = os.environ["GITHUB_REF_NAME"]
+          for directory in ["backend", "frontend/gateway"]:
+              manifest = pathlib.Path(directory, "Cargo.toml")
+              assert tomllib.loads(manifest.read_text())["package"]["version"] == version
+          assert json.loads(pathlib.Path("frontend/package.json").read_text())["version"] == version
+          PY
       - name: Install Trivy on the runner
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
@@ -50,6 +62,24 @@ jobs:
           trivy fs --skip-version-check --scanners secret --exit-code 1 .
       - name: Build images and scan with Trivy
         run: ./scripts/build_images.sh
+      - name: Collect per-image CycloneDX inventories
+        run: |
+          set -euo pipefail
+          for service in blog-backend blog-frontend; do
+            dir="artifacts/images/$service"
+            mkdir -p "$dir"
+            trivy image --skip-version-check --image-src docker --format cyclonedx \
+              --output "$dir/runtime.cdx.json" "$service:local"
+            if [[ "$service" == blog-backend ]]; then
+              cp artifacts/image-security/run.*/backend-rust.cdx.json "$dir/"
+            else
+              cp artifacts/image-security/run.*/{frontend-node,pingora-rust}.cdx.json "$dir/"
+            fi
+            for file in "$dir"/*.cdx.json; do
+              jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' "$file" >/dev/null
+            done
+            (cd "$dir" && sha256sum -- *.cdx.json > SHA256SUMS)
+          done
       - name: Package built Docker images
         run: |
           mkdir -p artifacts/images
@@ -85,6 +115,15 @@ jobs:
         with:
           name: blog-images
           path: artifacts/images
+      - name: Install verified ORAS client
+        run: |
+          cd "$RUNNER_TEMP"
+          url=https://github.com/oras-project/oras/releases/download/v1.5.0/oras_1.5.0_linux_amd64.tar.gz
+          curl -fsSL --retry 3 "$url" -o oras.tgz
+          echo "a3f9600ede822fa0eacc1160cb27243c1253f62cf2ddada7bebe203c551e6bb6  oras.tgz" | sha256sum -c -
+          mkdir -p bin
+          tar -xzf oras.tgz -C bin oras
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Log in to GitHub Container Registry
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" \
@@ -101,9 +140,63 @@ jobs:
           sha256sum --check - <<< "$checksum"
           docker load -i "$archive"
           target="ghcr.io/${GITHUB_REPOSITORY_OWNER}/${SERVICE}"
-          for tag in "${GITHUB_REF_NAME}-${GITHUB_SHA}" "${GITHUB_REF_NAME}"; do
-            docker tag "${SERVICE}:local" "${target}:${tag}"
-            # Publish only the scanned runner platform. GHCR rejected the index with attestations.
-            docker push --platform linux/amd64 "${target}:${tag}"
-            docker buildx imagetools inspect "${target}:${tag}"
-          done
+          (cd "$SERVICE" && sha256sum --check SHA256SUMS)
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then tag="$tag-$GITHUB_SHA"; fi
+          docker tag "$SERVICE:local" "$target:$tag"
+          # Push only the scanned platform and attach its inventories separately.
+          docker push --platform linux/amd64 "$target:$tag"
+          digest=$(oras resolve "$target:$tag")
+          cd "$SERVICE"
+          type=application/vnd.cyclonedx+json
+          layers=()
+          for file in *.cdx.json; do layers+=("$file:$type"); done
+          sbom=$(oras attach --artifact-type "$type" "$target@$digest" "${layers[@]}" \
+            --format go-template --template '{{.digest}}')
+          oras discover "$target@$digest" --format json --artifact-type "$type" \
+            | jq -e --arg id "$sbom" 'any(.referrers[]; .digest == $id)'
+          oras pull "$target@$sbom" -o downloaded
+          (cd downloaded && sha256sum --check ../SHA256SUMS)
+          echo "$target:$tag image $digest SBOM $sbom" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            oras tag "$target@$digest" "$GITHUB_REF_NAME"
+          fi
+          test "$(oras resolve "$target:$GITHUB_REF_NAME")" = "$digest"
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish source and matching Helm chart
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          chart="blog-$tag.tgz"
+          repo=blog-rs/helm-charts
+          gh release download "$tag" -R "$repo" --pattern "$chart"
+          hash=$(gh api "repos/$repo/releases/tags/$tag" --jq '.assets[0].digest')
+          echo "${hash#sha256:}  $chart" | sha256sum --check -
+          flags=()
+          if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
+          cat > notes.md <<EOF
+          Linux AMD64 images
+
+          - ghcr.io/blog-rs/blog-frontend:$tag
+          - ghcr.io/blog-rs/blog-backend:$tag
+
+          Each image has a CycloneDX OCI attachment with runtime and dependency inventories.
+          Use \`oras discover ghcr.io/blog-rs/blog-frontend:$tag\` or substitute blog-backend.
+
+          Helm chart: oci://ghcr.io/blog-rs/charts/blog (version $tag).
+          The attached chart is identical to the OCI package.
+
+          The alpha frontend uses fixture data for build-time feeds and sitemap.
+          Interactive pages load content from the configured API. Rebuild for a production site.
+          EOF
+          gh release create "$tag" "$chart" -R "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" \
+            --title "blog-rs $tag" --notes-file notes.md
