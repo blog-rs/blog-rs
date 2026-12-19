@@ -1,0 +1,104 @@
+# ============================================================================
+# cargo-deny 配置
+#
+# 谁在用：`.github/workflows/ci.yml` 的 `deny` job 执行 `cargo deny check`，
+#        一次性跑四类检查：
+#   [licenses]   依赖许可证是否在允许清单内
+#   [bans]       是否出现重复版本 / 通配符版本等可疑依赖
+#   [advisories] 是否命中 RustSec 漏洞库里的已知漏洞
+#   [sources]    依赖是否全部来自可信来源（默认只信 crates.io）
+#
+# 重要：下面的字段名与取值以 cargo-deny 官方文档为准
+#   https://embarkstudios.github.io/cargo-deny/
+#   升级 cargo-deny 后若报 "unknown field"，请先对照文档更新本文件
+#   （部分旧字段会被直接标记为错误，而不是忽略）。
+# ============================================================================
+
+# ---------------------------------------------------------------------------
+# [licenses] 许可证检查
+# ---------------------------------------------------------------------------
+[licenses]
+# 允许清单是「白名单」语义：**只有**列在这里的许可证才被接受，其余一律报错。
+# 因此 GPL-2.0 / GPL-3.0 / AGPL-3.0 等 GPL 系许可证天然被拒绝——
+# cargo-deny 没有单独的 deny 列表，「拒绝」就是「不写进白名单」。
+#
+# 这是需求方的选择：本项目自身以 Apache-2.0 发布，不接受 Copyleft 传染。
+# 如业务上确需引入 GPL 依赖，请在此显式追加并做评审，不要删除本注释。
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "MPL-2.0",
+    "CC0-1.0",
+]
+# 说明：白名单里暂时用不到的许可证只会产生 warning（unused-allowed-license 默认 warn），
+# 不会让 CI 失败，所以宁可先把常见宽松许可列全一点。
+
+# 逐 crate 的例外：只给指定 crate 放行某个许可证，而不是全局允许。
+# 这样既能让当前依赖图通过，又不会把这两个许可证"顺带"允许给将来的新依赖。
+#
+# 下面两条是**根据现有 Cargo.lock 实测得出**的（无法在此环境运行 cargo 复核）：
+#   * webpki-roots 只声明 CDLA-Permissive-2.0（宽松的数据许可，非 Copyleft）
+#   * xxhash-rust  只声明 BSL-1.0（Boost Software License，OSI 认可的宽松许可）
+# 两者都不在需求方的白名单里，若不例外会直接让 `cargo deny check` 失败。
+# ⚠️ 需要人工确认：如不接受这两个许可证，请先移除/替换对应依赖，再删掉下面的例外。
+[[licenses.exceptions]]
+crate = "webpki-roots"
+allow = ["CDLA-Permissive-2.0"]
+
+[[licenses.exceptions]]
+crate = "xxhash-rust"
+allow = ["BSL-1.0"]
+
+# ---------------------------------------------------------------------------
+# [bans] 重复版本 / 通配符版本
+# ---------------------------------------------------------------------------
+[bans]
+# 同一个 crate 出现多个版本：只告警不失败。
+# 依赖树里很常见，强行失败会让 CI 长期飘红、反而促使别人加 skip；交给人工/升级处理。
+multiple-versions = "warn"
+# 依赖写成 `*` 通配符版本：直接失败。
+# 通配符意味着版本不可复现，是供应链风险，必须显式改成范围约束。
+wildcards = "deny"
+
+# ---------------------------------------------------------------------------
+# [advisories] 漏洞检查（RustSec Advisory DB）
+# ---------------------------------------------------------------------------
+[advisories]
+# 漏洞检查默认即开启：数据库中标记为 vulnerability / unsound 的公告一律报错，
+# 本段留空（不忽略任何公告）就是最严格的状态。
+#
+# 如何临时忽略某个公告（确认真实不受影响 + 上游尚未发版时才用）：
+#   ignore = [
+#       # 最简写法（不推荐长期保留）
+#       "RUSTSEC-2024-0001",
+#       # 推荐写法：写清原因，并可带过期时间（RFC3339 duration 格式）
+#       { id = "RUSTSEC-2024-0001", reason = "该漏洞所在代码路径本项目不可达", expiry = "P30D" },
+#   ]
+# ⚠️ 忽略是例外而非常态：请务必写 reason，并在依赖升级后及时删除。
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "chrono is required by sqlx/utoipa integration; unmaintained advisory, no vulnerability" },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz is required for IANA timezone support; unmaintained advisory, no vulnerability" },
+]
+
+# ---------------------------------------------------------------------------
+# [sources] 依赖来源检查
+# ---------------------------------------------------------------------------
+[sources]
+# 出现不在 allow-registry 里的 registry 时直接失败
+unknown-registry = "deny"
+# 出现不在 allow-git 里的 git 依赖时直接失败
+unknown-git = "deny"
+# 显式允许 crates.io。
+# 注意：这里写的是 Cargo.lock 里的**规范源地址**；
+# 本机/CI 若通过 `.cargo/config.toml` 用 rsproxy.cn 做 source replacement，
+# 锁文件里记录的仍然是下面这个地址，因此不受镜像影响。
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# 本项目当前没有任何 git 依赖（Cargo.lock 中 git 源条目数为 0）；
+# 将来若确需引入，请把具体仓库地址显式加到这里，而不要放宽 unknown-git。
+allow-git = []

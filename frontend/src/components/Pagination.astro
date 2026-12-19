@@ -1,0 +1,60 @@
+---
+/**
+ * 游标分页导航。
+ *
+ * 后端只支持游标分页、没有 offset，所以这里**不做页码跳转**，
+ * 只提供「上一页 / 下一页」两个真实链接（构建期已经预渲染好每一页）。
+ */
+import {type Locale, createTranslator, localePath} from '@/i18n';
+
+interface Props {
+  locale: Locale;
+  /** 默认语言形式的列表根路径，例如 `/articles`。 */
+  basePath: string;
+  pageNumber: number;
+  hasNext: boolean;
+  /** 页码前缀路径，默认 `page`。 */
+  segment?: string;
+}
+
+const {locale, basePath, pageNumber, hasNext, segment = 'page'} = Astro.props;
+const {t} = createTranslator(locale);
+const hasPrevious = pageNumber > 1;
+
+function pageHref(target: number): string {
+  const path = target <= 1 ? basePath : `${basePath}/${segment}/${target}`;
+  return localePath(path, locale);
+}
+---
+
+<nav
+  aria-label={t('common.pagination.label')}
+  class="mt-6 flex items-center justify-between gap-4"
+>
+  {hasPrevious ? (
+    <a class="btn" href={pageHref(pageNumber - 1)} rel="prev">
+      ← {t('common.pagination.previous')}
+    </a>
+  ) : (
+    <span class="btn" aria-disabled="true" data-disabled="true">
+      ← {t('common.pagination.previous')}
+    </span>
+  )}
+
+  <span class="text-sm text-fg-muted">
+    {t('common.of', {
+      current: pageNumber,
+      total: hasNext ? pageNumber + 1 : pageNumber,
+    })}
+  </span>
+
+  {hasNext ? (
+    <a class="btn" href={pageHref(pageNumber + 1)} rel="next">
+      {t('common.pagination.next')} →
+    </a>
+  ) : (
+    <span class="btn" aria-disabled="true" data-disabled="true">
+      {t('common.pagination.end')}
+    </span>
+  )}
+</nav>

@@ -1,0 +1,34 @@
+[package]
+name = "blog-gateway"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+env_logger = "0.11"
+serde = { version = "1", features = ["derive"] }
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+serde_json = "1"
+http = "1"
+http-body = "1"
+http-body-util = "0.1"
+pingora = { version = "=0.9.1", features = ["proxy"] }
+tokio = { version = "1", features = ["net", "time", "fs"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", features = ["fs"] }
+
+[profile.release]
+strip = "symbols"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"

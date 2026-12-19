@@ -1,0 +1,49 @@
+{
+  "data": [
+    {
+      "id": "cat-0000-0000-0000-000000000001",
+      "slug": "rust",
+      "name": "Rust",
+      "description": "语言特性、异步运行时与工程实践。",
+      "owner": { "id": "usr-0000-0000-0000-000000000001", "username": "admin" },
+      "parent_id": null,
+      "article_count": 3,
+      "created_at": "2026-03-02T01:00:00Z",
+      "updated_at": "2026-09-18T09:30:00Z"
+    },
+    {
+      "id": "cat-0000-0000-0000-000000000002",
+      "slug": "systems",
+      "name": "系统设计",
+      "description": "并发、存储与可观测性。",
+      "owner": { "id": "usr-0000-0000-0000-000000000001", "username": "admin" },
+      "parent_id": null,
+      "article_count": 2,
+      "created_at": "2026-04-11T01:00:00Z",
+      "updated_at": "2026-08-02T02:10:00Z"
+    },
+    {
+      "id": "cat-0000-0000-0000-000000000003",
+      "slug": "writing",
+      "name": "写作与思考",
+      "description": "关于长期主义、笔记方法与阅读。",
+      "owner": { "id": "usr-0000-0000-0000-000000000001", "username": "admin" },
+      "parent_id": null,
+      "article_count": 1,
+      "created_at": "2026-05-20T01:00:00Z",
+      "updated_at": "2026-06-01T01:00:00Z"
+    },
+    {
+      "id": "cat-0000-0000-0000-000000000004",
+      "slug": "async",
+      "name": "异步编程",
+      "description": "Rust 异步生态的二级分类。",
+      "owner": { "id": "usr-0000-0000-0000-000000000001", "username": "admin" },
+      "parent_id": "cat-0000-0000-0000-000000000001",
+      "article_count": 1,
+      "created_at": "2026-06-15T01:00:00Z",
+      "updated_at": "2026-06-15T01:00:00Z"
+    }
+  ],
+  "meta": { "page_size": 20, "next_cursor": null, "has_more": false }
+}

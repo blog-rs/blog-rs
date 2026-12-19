@@ -1,0 +1,82 @@
+---
+/**
+ * 动态站点的外壳布局。
+ *
+ * 结构刻意与 `BlogLayout` 对齐（hero / main / aside / footer），这样客户端渲染的内容
+ * 能直接复用 Hexo Butterfly 主题的全部样式；外壳本身**不含任何博客内容**。
+ *
+ * 构建期唯一的后端交互是 `getSiteInfo()`（站点标题/描述），属于站点配置而非博客内容。
+ */
+import BaseLayout from './BaseLayout.astro';
+import Comments from '@/components/Comments.astro';
+import SiteHeader from '@/components/SiteHeader.astro';
+import SiteFooter from '@/components/SiteFooter.astro';
+import {getSiteInfo} from '@/lib/site';
+import {type Locale, createTranslator} from '@/i18n';
+import '@/styles/butterfly.css';
+import '@/styles/comment-code.css';
+
+interface Props {
+  locale: Locale;
+  /** 默认语言形式的路径（用于导航高亮与 canonical）。 */
+  path: string;
+  title: string;
+}
+
+const {locale, path, title} = Astro.props;
+const {t} = createTranslator(locale);
+const site = await getSiteInfo();
+---
+
+<BaseLayout locale={locale} path={path} title={title}>
+  <div class="butterfly" id="top">
+    <header class="butterfly-hero" data-app-hero>
+      <img
+        class="butterfly-hero__image"
+        src="/butterfly/alpine-lake.webp"
+        alt=""
+        width="1600"
+        height="900"
+        fetchpriority="high"
+        data-app-hero-image
+      />
+      <SiteHeader locale={locale} currentPath={path} />
+      <div class="butterfly-hero__copy" data-app-hero-copy>
+        <h1 data-app-title lang={locale}>
+          {site.title}
+        </h1>
+        <p data-app-description hidden></p>
+        <p class="butterfly-hero__meta" data-app-meta hidden></p>
+      </div>
+      <a
+        class="butterfly-hero__down"
+        href="#main"
+        aria-label={t('common.site.skipToContent')}
+        data-app-down
+        hidden
+      ></a>
+    </header>
+
+    <main id="main" tabindex="-1" class="butterfly-main" data-app-main>
+      <div
+        class="butterfly-content"
+        id="app-root"
+        aria-busy="true"
+        aria-live="polite"
+        data-canonical-base={site.baseUrl}
+        data-trusted-link-hosts={import.meta.env.BLOG_TRUSTED_LINK_HOSTS ?? ''}
+      >
+        <p data-script-required>
+          {locale === 'en'
+            ? 'Enable JavaScript to read the blog.'
+            : '启用 JavaScript 后即可阅读博客内容。'}
+        </p>
+      </div>
+    </main>
+
+    <template data-comments-shell>
+      <Comments locale={locale} article={{id: '', slug: ''}} comments={[]} />
+    </template>
+    <SiteFooter locale={locale} />
+  </div>
+</BaseLayout>

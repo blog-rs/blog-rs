@@ -1,0 +1,55 @@
+/* 图标字体由 /fonts/navigation/icons.css 在空闲时注入；就绪前先隐藏图标，避免豆腐块 */
+html:not(.nav-icons-ready) .butterfly-nav__links [data-nav-icon] {
+  visibility: hidden;
+}
+
+html.nav-icons-ready .butterfly-nav__links [data-nav-icon] {
+  visibility: visible;
+}
+
+/* ---------------------------------------------------------------- 懒加载增强内容 */
+
+/* 公式：KaTeX 用原生 MathML 输出，不写内联样式，因此无需额外样式表 */
+.math-display {
+  margin: 1rem 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.math-inline {
+  white-space: nowrap;
+}
+
+/* Mermaid：占位符先占住高度，避免图表注入时页面跳动 */
+.mermaid-figure {
+  margin: 1.25rem 0;
+}
+
+.mermaid-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 2.5rem;
+}
+
+.mermaid-figure--ready .mermaid-slot {
+  min-height: 0;
+}
+
+.mermaid-slot svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.mermaid-source {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.mermaid-source summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+}
+
+.mermaid-source pre {
+  overflow-x: auto;
+}

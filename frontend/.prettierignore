@@ -1,0 +1,15 @@
+dist
+gateway
+node_modules
+.pnpm-store
+.astro
+fixtures
+pnpm-lock.yaml
+API.md
+openapi.json
+*.md
+src/lib/api/schema.gen.ts
+.pnpm-cache
+.pnpm-state
+test-results
+.playwright-browsers

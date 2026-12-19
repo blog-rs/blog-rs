@@ -1,0 +1,25 @@
+---
+import OutboundView from '@/components/views/OutboundView.astro';
+import {localeFromPath} from '@/i18n';
+import {localizedPaths} from '@/lib/pages/localized-paths';
+import {loadOutboundDestinations} from '@/lib/pages/loaders';
+import {outboundKey} from '@/lib/site/outbound-confirmations';
+
+export async function getStaticPaths() {
+  const destinations = await loadOutboundDestinations();
+  return localizedPaths(
+    destinations.map(destination => ({
+      params: {key: outboundKey(destination)},
+      props: {destination},
+    })),
+  );
+}
+
+const {destination} = Astro.props;
+---
+
+<OutboundView
+  locale={localeFromPath(Astro.url.pathname)}
+  destination={destination}
+  path={`/out/${Astro.params.key}`}
+/>

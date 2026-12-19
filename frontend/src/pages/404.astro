@@ -1,0 +1,22 @@
+---
+/**
+ * 404（中文）。
+ *
+ * Astro 会把它输出成 `dist/404.html`，静态托管平台与 pingap 都能直接用它。
+ */
+import BlogLayout from '@/layouts/BlogLayout.astro';
+import NotFoundView from '@/components/views/NotFoundView.astro';
+import {createTranslator} from '@/i18n';
+
+const locale = 'zh-CN' as const;
+const {t} = createTranslator(locale);
+---
+
+<BlogLayout
+  locale={locale}
+  path="/404"
+  title={t('common.notFound.title')}
+  noindex
+>
+  <NotFoundView locale={locale} />
+</BlogLayout>

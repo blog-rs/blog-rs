@@ -1,0 +1,112 @@
+[package]
+name = "blog-backend"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+description = "个人博客后端服务（Rust / axum / sqlx / PostgreSQL / Valkey）"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+# --- 运行时 ---
+tokio = { version = "1.53", features = [
+    "rt-multi-thread",
+    "macros",
+    "signal",
+    "net",
+    "time",
+    "sync",
+    "fs",
+    "io-util",
+] }
+
+# --- Web 框架 ---
+axum = { version = "0.8", features = ["macros", "json", "query", "http2", "original-uri", "matched-path"] }
+http-body-util = "0.1"
+hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "ring", "tls12", "webpki-tokio"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", features = [
+    "trace",
+    "request-id",
+    "timeout",
+    "limit",
+    "catch-panic",
+] }
+
+# --- 数据库 ---
+sqlx = { version = "0.9", default-features = false, features = [
+    "runtime-tokio",
+    "tls-rustls-ring",
+    "postgres",
+    "uuid",
+    "chrono",
+    "json",
+    "migrate",
+    # `macros` 提供 `sqlx::migrate!`；本项目**不**使用 `query!` 编译期宏
+    # （见 DESIGN §2.1：全部走运行时严格参数化查询，避免本地编译强依赖真实数据库）。
+    "macros",
+] }
+
+# --- 序列化 / 校验 ---
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# --- OpenAPI 3.1 文档（由真实路由生成，见 DESIGN §11 与 docs/API.md） ---
+utoipa = { version = "6.0", features = ["macros", "chrono", "uuid"] }
+utoipa-axum = "0.3"
+# --- 可观测性 ---
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt", "time"] }
+metrics = "0.24"
+# 只使用 recorder + `PrometheusHandle::render()`（`/metrics` 由 axum 自己暴露）。
+#
+# ⚠️ 必须关掉默认特性：`default` 会启用 `http-listener` 与 `push-gateway`，
+# 后者把 `hyper-rustls/aws-lc-rs` 拉进构建图，于是 `rustls` 同时启用
+# `ring` 与 `aws-lc-rs` 两个 provider。rustls 在这种情况下**编译期不报错**，
+# 而是在第一次构建 TLS 客户端时 panic：
+#   "Could not automatically determine the process-level CryptoProvider..."
+# 本项目并不使用 push gateway 或 exporter 自带的监听器，关掉默认特性既能避免
+# 该 panic，也顺带把 C 版 BoringSSL（`aws-lc-sys`）移出构建图。
+metrics-exporter-prometheus = { version = "0.18", default-features = false }
+
+# --- 缓存 / 会话 ---
+redis = { version = "1.7", features = ["tokio-comp", "connection-manager"] }
+
+# --- 认证与密码哈希 ---
+# 密码哈希默认 yescrypt、保留 argon2id 可选（见 DESIGN §10.2/§11.1）。
+# 两者都走 password-hash 0.6 的 PasswordHasher trait，哈希串带算法前缀，将来可平滑迁移。
+yescrypt = { version = "0.1", features = ["password-hash"] }
+# JWT：只用 HS256，且必须显式校验 alg/exp/iat/iss/aud
+#
+# 只启用 AWS-LC，避免引入 rust_crypto 所依赖的受影响 RSA crate。
+jsonwebtoken = { version = "11.1", features = ["aws_lc_rs"] }
+# 随机数：bootstrap / refresh / CSRF 令牌都用它（ThreadRng 是 CSPRNG）
+rand = "0.10"
+# refresh token 与 CSRF 只存哈希，不存明文
+sha2 = "0.11"
+subtle = "2.6"
+
+# --- 基础类型 ---
+uuid = { version = "1.28", features = ["v7", "v4", "serde"] }
+chrono = { version = "0.4", features = ["serde", "clock"] }
+thiserror = "2.0"
+anyhow = "1.0"
+dotenvy = "0.15"
+ipnet = { version = "2", features = ["serde"] }
+chrono-tz = "0.10.4"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"

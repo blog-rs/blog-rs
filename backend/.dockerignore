@@ -1,0 +1,25 @@
+# 构建上下文排除清单。
+# 重要：**不要**排除 `.cargo/`，里面是 rsproxy 镜像配置，容器内构建依赖它才能拉得动 crate。
+# 也**不要**排除 `migrations/`，`sqlx::migrate!` 在编译期就要读取它。
+
+target/
+.cargo-home/
+run/
+
+# 机密与本地环境：绝不进构建上下文
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secret.key
+csrf.key
+
+# 文档与编辑器产物：构建不需要。
+# 注意：**不要**在这里加 `*.md`——离线构建用的 `.cargo-cache/registry/src/**`
+# 里有大量 README.md，把它们排除掉会让缓存的解包结果不完整。
+.git/
+.github/
+.DS_Store
+.idea/
+.vscode/

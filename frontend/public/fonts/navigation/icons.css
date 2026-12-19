@@ -1,0 +1,21 @@
+/*
+ * 导航图标字体（FontAwesome Free + NerdFonts 子集）。
+ *
+ * 独立样式表：默认**不**随首屏加载，由 `scripts/public-app.ts` 在页面
+ * `load` 之后的空闲回调里注入，因此不会阻塞首屏渲染，也不会拖慢 FCP/LCP。
+ * 字体本身用 `font-display: swap`，注入后图标直接出现，不产生豆腐块。
+ */
+@font-face {
+  font-family: 'Blog Navigation Solid';
+  src: url('/fonts/navigation/fa-free-7.3.1-navigation.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+F015, U+F02D, U+F07B, U+F09E;
+}
+
+@font-face {
+  font-family: 'Blog Navigation Symbols';
+  src: url('/fonts/navigation/nerd-symbols-3.5.1-navigation.woff2')
+    format('woff2');
+  font-display: swap;
+  unicode-range: U+F411, U+F422;
+}

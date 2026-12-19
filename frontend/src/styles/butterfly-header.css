@@ -1,0 +1,240 @@
+/* Visual adaptation of the open-source Hexo Butterfly theme for the Astro layouts. */
+.butterfly,
+.butterfly-admin {
+  --butterfly-blue: #49b1f5;
+  --butterfly-link: #166397;
+  --butterfly-action: #166a9f;
+  --butterfly-bg: #f6f8fb;
+  --butterfly-panel: #fff;
+  --butterfly-shadow: 0 3px 12px rgb(28 52 79 / 0.09);
+  --butterfly-shadow-hover: 0 8px 22px rgb(28 52 79 / 0.16);
+  --butterfly-radius: 12px;
+  background: var(--butterfly-bg);
+}
+
+:root[data-theme='dark'] :is(.butterfly, .butterfly-admin) {
+  --butterfly-link: #86ceff;
+  --butterfly-action: #145787;
+  --butterfly-bg: #10151d;
+  --butterfly-panel: #1a222e;
+  --butterfly-shadow: 0 3px 12px rgb(0 0 0 / 0.28);
+  --butterfly-shadow-hover: 0 8px 22px rgb(0 0 0 / 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) :is(.butterfly, .butterfly-admin) {
+    --butterfly-link: #86ceff;
+    --butterfly-action: #145787;
+    --butterfly-bg: #10151d;
+    --butterfly-panel: #1a222e;
+    --butterfly-shadow: 0 3px 12px rgb(0 0 0 / 0.28);
+    --butterfly-shadow-hover: 0 8px 22px rgb(0 0 0 / 0.45);
+  }
+}
+
+.butterfly {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+
+.butterfly-hero {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  flex-direction: column;
+  background-color: #113450;
+  color: #fff;
+}
+
+.butterfly-hero__image,
+.butterfly-hero:has(.butterfly-hero__image)::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.butterfly-hero__image {
+  object-fit: cover;
+  object-position: center 55%;
+}
+
+.butterfly-hero:has(.butterfly-hero__image)::after {
+  content: '';
+  background: linear-gradient(
+    180deg,
+    rgb(5 22 38 / 0.78),
+    rgb(5 22 38 / 0.46) 55%,
+    rgb(5 22 38 / 0.68)
+  );
+}
+
+.butterfly-hero--home {
+  min-height: clamp(30rem, 71svh, 56rem);
+}
+
+.butterfly-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem clamp(0.85rem, 2.4vw, 2.5rem);
+  padding: 0.95rem clamp(1rem, 4vw, 3rem);
+}
+
+.butterfly-nav__brand {
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+.butterfly-nav__links,
+.butterfly-nav__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 1.05rem;
+  font-size: 0.9rem;
+}
+
+.butterfly-nav a,
+.butterfly-hero__meta a,
+.butterfly-footer a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.butterfly-nav__links a {
+  border-bottom: 2px solid transparent;
+}
+
+.butterfly-nav__links a:hover,
+.butterfly-nav__links [data-active='true'] {
+  border-bottom-color: #8ed6ff;
+}
+
+.butterfly-nav__brand:hover,
+.butterfly-nav__tools a:hover,
+.butterfly-hero__meta a:hover,
+.butterfly-footer a:hover {
+  text-decoration: underline;
+}
+
+.butterfly-hero :focus-visible,
+.butterfly-footer :focus-visible {
+  outline-color: #fff;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  padding: 0.125rem;
+  gap: 0.125rem;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-radius: 999px;
+  /* 0.58 的透明度在浅色背景图上会让白字降到 4.3:1（axe 报 serious），
+     提高到 0.86 后实测 ≥4.5:1，同时保持原有的半透明观感。 */
+  background: rgb(8 35 55 / 0.86);
+}
+
+.theme-toggle__button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.18rem 0.55rem;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.theme-toggle__button:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.theme-toggle__button--active {
+  color: #12324b;
+  background: #c9eaff;
+}
+
+.theme-toggle__button--active:hover {
+  background: #e4f5ff;
+}
+
+.butterfly-hero__copy {
+  width: min(100%, 77rem);
+  margin: auto;
+  padding: 4rem 1.25rem 5rem;
+  text-align: center;
+  text-shadow: 0 2px 14px rgb(4 22 37 / 0.6);
+  overflow-wrap: anywhere;
+}
+
+.butterfly-hero--home .butterfly-hero__copy {
+  padding-block: 4rem 6rem;
+}
+
+.butterfly-hero__copy h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 750;
+  line-height: 1.22;
+  letter-spacing: -0.025em;
+}
+
+.butterfly-hero--home h1 {
+  font-size: clamp(2.55rem, 6vw, 4rem);
+}
+
+.butterfly-hero__copy p {
+  margin: 0.85rem 0 0;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  text-wrap: balance;
+}
+
+.butterfly-hero__copy--article {
+  text-align: start;
+  padding-block: 4.5rem 2.5rem;
+}
+
+.butterfly-hero__copy .butterfly-hero__meta,
+.butterfly-post__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.65rem;
+  font-size: 0.875rem;
+}
+
+.butterfly-hero__meta > * + *::before,
+.butterfly-post__meta > * + *::before {
+  content: '·';
+  margin-inline-end: 0.65rem;
+}
+
+.butterfly-hero__down {
+  position: absolute;
+  inset-block-end: 1rem;
+  inset-inline-start: 50%;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  color: inherit;
+}
+
+.butterfly-hero__down::after {
+  content: '';
+  width: 0.85rem;
+  height: 0.85rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.2rem) rotate(45deg);
+}
+
+.butterfly-hero__down:hover {
+  background: rgb(0 0 0 / 0.24);
+  color: inherit;
+}

@@ -1,0 +1,9 @@
+---
+import {localizedPaths} from '@/lib/pages/localized-paths';
+import {localeFromPath} from '@/i18n';
+import OutboundView from '@/components/views/OutboundView.astro';
+
+export const getStaticPaths = () => localizedPaths([{params: {}}]);
+---
+
+<OutboundView locale={localeFromPath(Astro.url.pathname)} />

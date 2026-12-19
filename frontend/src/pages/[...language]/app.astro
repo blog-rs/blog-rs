@@ -1,0 +1,33 @@
+---
+/**
+ * 动态站点的唯一公共页面外壳。
+ *
+ * 构建期只产出这一份 HTML（中英各一份），**不包含任何博客内容**；
+ * 具体展示哪篇文章、哪个列表由浏览器端 `scripts/public-app.ts` 依据
+ * `location.pathname` 决定，并实时向 `/api/v1/**` 取数。
+ *
+ * 因此任意文章 URL（`/articles/<slug>`）都由静态服务器回退到这份外壳，
+ * 不需要为每篇文章预渲染 HTML。
+ */
+import PublicShell from '@/layouts/PublicShell.astro';
+import {type Locale, createTranslator} from '@/i18n';
+import type {GetStaticPaths} from 'astro';
+
+interface Props {
+  locale: Locale;
+}
+
+export const getStaticPaths = (() => [
+  {params: {language: undefined}, props: {locale: 'zh-CN'}},
+  {params: {language: 'en'}, props: {locale: 'en'}},
+]) satisfies GetStaticPaths;
+
+const {locale} = Astro.props as Props;
+const {t} = createTranslator(locale);
+---
+
+<PublicShell locale={locale} path="/" title={t('common.nav.home')} />
+
+<script>
+  import '@/scripts/public-app';
+</script>

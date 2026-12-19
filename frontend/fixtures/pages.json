@@ -1,0 +1,31 @@
+{
+  "data": [
+    {
+      "id": "pg-0000-0000-0000-000000000001",
+      "slug": "about",
+      "title": "关于我",
+      "content_md": "# 关于我\n\n后端工程师，主要写 Rust 与 PostgreSQL，业余写点笔记。\n\n## 在做什么\n\n- 邮箱：`admin@example.com`\n- 兴趣：数据库内核、并发、静态站点\n\n## 正文怎么来的\n\n这个博客的正文**只存 Markdown 原文**，渲染在构建期完成。\n",
+      "status": "published",
+      "published_at": "2026-03-01T00:00:00Z",
+      "published_at_local": "2026-03-01T08:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "author": { "id": "usr-0000-0000-0000-000000000001", "username": "admin", "display_name": "站长" },
+      "created_at": "2026-03-01T00:00:00Z",
+      "updated_at": "2026-09-01T00:00:00Z"
+    },
+    {
+      "id": "pg-0000-0000-0000-000000000002",
+      "slug": "links",
+      "title": "友情链接",
+      "content_md": "# 友情链接\n\n## 语言与数据库\n\n- [Rust 官方文档](https://doc.rust-lang.org/)\n- [PostgreSQL 文档](https://www.postgresql.org/docs/)\n\n## 站点\n\n- [Astro 文档](https://docs.astro.build/)\n",
+      "status": "published",
+      "published_at": "2026-04-02T02:00:00Z",
+      "published_at_local": "2026-04-02T10:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "author": { "id": "usr-0000-0000-0000-000000000001", "username": "admin", "display_name": "站长" },
+      "created_at": "2026-04-02T02:00:00Z",
+      "updated_at": "2026-04-02T02:00:00Z"
+    }
+  ],
+  "meta": { "page_size": 20, "next_cursor": null, "has_more": false }
+}

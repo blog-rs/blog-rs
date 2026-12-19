@@ -1,0 +1,48 @@
+---
+/**
+ * 后台布局：极简 HTML 壳 + 挂载同一个 SPA 岛。
+ *
+ * 与公共站点布局的区别：
+ * - **不引入**站点头部/页脚（后台是独立应用）；
+ * - `noindex`，并禁止被搜索引擎收录；
+ * - HTML 里没有内联脚本：Vue 应用由 Astro 处理的 `<script>`（外部文件）挂载。
+ */
+import '@/styles/global.css';
+import '@/styles/butterfly.css';
+import {HTML_LANG, type Locale, createTranslator} from '@/i18n';
+
+import {adminTitle, sectionFromPath, viewFromSection} from '@/lib/admin/routes';
+
+interface Props {
+  locale?: Locale;
+  /** 默认语言形式的路径，仅用于标题。 */
+  path: string;
+}
+
+const {locale = 'zh-CN', path} = Astro.props;
+const {t} = createTranslator(locale);
+const title = adminTitle(viewFromSection(sectionFromPath(path)), t);
+---
+
+<!doctype html>
+<html lang={HTML_LANG[locale]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline src="/theme-init.js" defer></script>
+  </head>
+  <body class="butterfly-admin">
+    <a class="skip-link" href="#admin-main">
+      {t('common.site.skipToContent')}
+    </a>
+    <!-- Vue 应用挂载点；data-locale 供客户端读取界面语言 -->
+    <div id="admin-root" data-locale={locale}></div>
+
+    <script>
+      import '@/islands/admin/mount';
+    </script>
+  </body>
+</html>

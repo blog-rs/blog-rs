@@ -1,0 +1,56 @@
+---
+/**
+ * 正文 + 目录的共用布局。
+ *
+ * 窄屏：目录紧挨标题、放在正文前面，读长文时先看到可以跳到哪。
+ * 宽屏：目录固定在右侧。没有二三级标题时不留空栏。
+ * 两份目录同一时刻只有一份可见（另一份是 display:none），所以读屏不会读两遍。
+ */
+import TableOfContents from '@/components/TableOfContents.astro';
+import type {Locale} from '@/i18n';
+import {type TocHeading, tocHeadings} from '@/lib/markdown/toc';
+
+interface Props {
+  locale: Locale;
+  contentLanguage: Locale;
+  headings: TocHeading[];
+}
+
+const {locale, headings, contentLanguage} = Astro.props;
+const visible = tocHeadings(headings);
+const layoutClass =
+  visible.length > 0
+    ? 'butterfly-reading butterfly-reading--with-toc'
+    : 'butterfly-reading';
+---
+
+<div class={layoutClass}>
+  <article class="butterfly-panel butterfly-reading__article">
+    <slot name="header" />
+    {visible.length > 0 && (
+      <div class="butterfly-toc butterfly-toc--inline">
+        <TableOfContents
+          locale={locale}
+          headings={headings}
+          headingId="toc-heading-inline"
+          contentLanguage={contentLanguage}
+        />
+      </div>
+    )}
+    <slot />
+  </article>
+  {visible.length > 0 && (
+    <div class="butterfly-toc butterfly-toc--side butterfly-panel">
+      <TableOfContents
+        locale={locale}
+        headings={headings}
+        headingId="toc-heading"
+        contentLanguage={contentLanguage}
+      />
+    </div>
+  )}
+</div>
+
+<script>
+  import '@/scripts/code-copy';
+</script>

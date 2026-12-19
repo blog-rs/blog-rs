@@ -1,0 +1,19 @@
+# 2026-11-29：rsproxy 的 TLS 握手被对端拒绝（tlsv1 alert protocol version），
+# 依赖改走 crates.io 官方稀疏索引。镜像恢复后可再加 replace-with。
+[net]
+retry = 5
+# 需要从 git 仓库拉依赖时改用命令行 git。
+# 本项目当前**没有** git 依赖（Cargo.lock 中 `source = "git+` 条目数为 0），
+# 保留此项只为将来万一引入 git 依赖时行为明确。
+git-fetch-with-cli = true
+
+# ---------------------------------------------------------------------------
+# 国内镜像对小体积冷门 crate 偶发「HTTP 200 但传输极慢」（实测 30 秒零字节）。
+# cargo 默认 low-speed-limit=10B/s + timeout=30s 会判定为超时并重试，
+# **每次重试固定烧掉 30 秒**，构建表现为长时间停滞、日志几十秒才涨一行。
+# 这里放宽阈值，让它等下去而不是反复重来。
+# ---------------------------------------------------------------------------
+[http]
+low-speed-limit = 1
+timeout = 300
+multiplexing = false

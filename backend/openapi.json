@@ -1,0 +1,3096 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Personal Blog Backend API",
+    "description": "Personal blog backend. Authentication uses HttpOnly cookies plus a double-submit CSRF token (see docs/API.md section 1.4). Errors follow RFC 9457 Problem Details. List endpoints document their own paging parameters.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/alerts": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "`GET /api/v1/alerts`",
+        "operationId": "list_alerts",
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "1–100, default and cap from site settings",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor from the previous page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Supported order: created_at:desc",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolved",
+            "in": "query",
+            "description": "Filter by acknowledgement",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alerts"
+          }
+        }
+      }
+    },
+    "/api/v1/alerts/{id}": {
+      "patch": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Acknowledge an alert",
+        "operationId": "ack_alert",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Alert id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AlertPatchBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acknowledged"
+          },
+          "422": {
+            "description": "Validation failed"
+          }
+        }
+      }
+    },
+    "/api/v1/articles": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "`GET /api/v1/articles`",
+        "operationId": "list_articles",
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "author_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of article summaries without Markdown"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "`POST /api/v1/articles`",
+        "operationId": "create_article",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Key for replay of this request",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "409": {
+            "description": "Idempotency key or slug conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/articles/{id}/bookmark": {
+      "put": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "`PUT /api/v1/articles/{id}/bookmark`",
+        "operationId": "bookmark_article",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Article id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bookmarked"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "`DELETE /api/v1/articles/{id}/bookmark`",
+        "operationId": "unbookmark_article",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Article id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed"
+          }
+        }
+      }
+    },
+    "/api/v1/articles/{id}/like": {
+      "put": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "`PUT /api/v1/articles/{id}/like`",
+        "operationId": "like_article",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Article id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liked"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "`DELETE /api/v1/articles/{id}/like`",
+        "operationId": "unlike_article",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Article id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed"
+          }
+        }
+      }
+    },
+    "/api/v1/articles/{id}/status": {
+      "put": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Transition an article lifecycle status",
+        "operationId": "update_article_status",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Article id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleStatusBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Status transitioned"
+          },
+          "409": {
+            "description": "Invalid state transition"
+          },
+          "422": {
+            "description": "Validation failed"
+          }
+        }
+      }
+    },
+    "/api/v1/articles/{key}": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "`GET /api/v1/articles/{key}`",
+        "operationId": "get_article",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Slug or id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Article"
+          },
+          "301": {
+            "description": "Slug moved"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "`DELETE /api/v1/articles/{key}`",
+        "operationId": "delete_article",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "`PATCH /api/v1/articles/{key}`",
+        "operationId": "update_article",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticlePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        }
+      }
+    },
+    "/api/v1/articles/{key}/comments": {
+      "get": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "`GET /api/v1/articles/{key}/comments`",
+        "operationId": "list_article_comments",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Article id or slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comments"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "`POST /api/v1/articles/{key}/comments`",
+        "operationId": "create_comment",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Article id or slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Key for replay of this request",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "409": {
+            "description": "Idempotency key conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/articles/{key}/views": {
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "`POST /api/v1/articles/{key}/view`\n`POST /api/v1/articles/{key}/views`",
+        "operationId": "record_article_view",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Article slug or id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recorded view"
+          },
+          "404": {
+            "description": "No public article"
+          }
+        }
+      }
+    },
+    "/api/v1/audit-logs": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "`GET /api/v1/audit-logs`",
+        "operationId": "list_audit",
+        "parameters": [
+          {
+            "name": "actor_id",
+            "in": "query",
+            "description": "Exact actor id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "description": "Exact action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "target_type",
+            "in": "query",
+            "description": "Exact target type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Inclusive lower bound",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Inclusive upper bound",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "1–100, default and cap from site settings",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor from the previous page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Supported order: created_at:desc",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit log"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/2fa/challenges": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/2fa/challenges`",
+        "operationId": "challenge",
+        "responses": {
+          "200": {
+            "description": "Session established"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/2fa/email-codes": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/2fa/email/send`\n`POST /api/v1/auth/2fa/email-codes`",
+        "operationId": "send_email_code",
+        "responses": {
+          "200": {
+            "description": "Sent"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/2fa/recovery-codes": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Regenerate recovery codes",
+        "description": "Requires the current password and a current TOTP or recovery code. All previous recovery codes are invalidated.",
+        "operationId": "regenerate_codes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRegen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Regenerated"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/2fa/totp": {
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`PUT /api/v1/auth/2fa/totp`",
+        "operationId": "enable_totp",
+        "responses": {
+          "200": {
+            "description": "Enabled"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/2fa/totp`",
+        "operationId": "setup_totp",
+        "responses": {
+          "200": {
+            "description": "Pending TOTP secret"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Disable two-factor authentication",
+        "description": "Requires the current password and a current TOTP or recovery code. Accounts whose admin flag is subject to the configured two-factor policy cannot disable it.",
+        "operationId": "disable_totp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisableBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Disabled"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/email-verifications": {
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`PUT /api/v1/auth/email-verifications`",
+        "operationId": "verify_email",
+        "responses": {
+          "200": {
+            "description": "Verified"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/email-verifications`",
+        "operationId": "resend_verification",
+        "responses": {
+          "200": {
+            "description": "Sent"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Create a session (log in)",
+        "description": "Verifies credentials and establishes a session. On success three cookies are set: `access_token` and `refresh_token` (HttpOnly) plus `csrf_token` (readable by the frontend). A failed login always returns the same response whether or not the account exists, so accounts cannot be enumerated. Forced two-factor enrollment is decided by the configured policy and the account's admin flag, not by its group label.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Session established",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LoginData"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Delete all sessions (log out every device)",
+        "description": "Revokes all sessions of the current user (refresh tokens and, via the session-version check, all existing access tokens). Clears the caller's cookies.",
+        "operationId": "logout_all",
+        "responses": {
+          "200": {
+            "description": "All sessions revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LogoutAllData"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/current": {
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Rotate the current session",
+        "description": "Exchanges the refresh-token cookie for a fresh session. The presented token is invalidated immediately (one-time rotation). If an already-rotated token is presented again it is treated as a leak: every session of that user is revoked and an audit record is written.",
+        "operationId": "refresh",
+        "responses": {
+          "200": {
+            "description": "Session rotated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LoginData"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Refresh token missing, unknown or reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Delete the current session (log out)",
+        "description": "Revokes the current refresh token and clears all session cookies.",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Logged out"
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/categories": {
+      "get": {
+        "tags": [
+          "categories"
+        ],
+        "summary": "`GET /api/v1/categories`",
+        "operationId": "list_categories",
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Categories"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "categories"
+        ],
+        "summary": "`POST /api/v1/categories`",
+        "operationId": "create_category",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/categories/{key}": {
+      "get": {
+        "tags": [
+          "categories"
+        ],
+        "summary": "`GET /api/v1/categories/{key}`",
+        "operationId": "get_category",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Slug or id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Category"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "categories"
+        ],
+        "summary": "`DELETE /api/v1/categories/{id}`",
+        "operationId": "delete_category",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Category id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "categories"
+        ],
+        "summary": "`PATCH /api/v1/categories/{id}`",
+        "operationId": "update_category",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Category id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        }
+      }
+    },
+    "/api/v1/comments": {
+      "get": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "`GET /api/v1/comments`",
+        "operationId": "list_comments",
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filter by moderation status (currently supports `pending`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comments"
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}": {
+      "delete": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "`DELETE /api/v1/comments/{id}`",
+        "operationId": "delete_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Comment id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Moderate a comment",
+        "operationId": "update_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Comment id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentModerationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated"
+          },
+          "422": {
+            "description": "Validation failed"
+          }
+        }
+      }
+    },
+    "/api/v1/media": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "`GET /api/v1/media`",
+        "operationId": "list_media",
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "1–100, default and cap from site settings",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor from the previous page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Supported order: created_at:desc",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Media"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "media"
+        ],
+        "summary": "`POST /api/v1/media`",
+        "operationId": "upload_media",
+        "responses": {
+          "201": {
+            "description": "Uploaded"
+          }
+        }
+      }
+    },
+    "/api/v1/media/{id}": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "`GET /api/v1/media/{id}`",
+        "operationId": "get_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Media id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image bytes"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "media"
+        ],
+        "summary": "`DELETE /api/v1/media/{id}`",
+        "operationId": "delete_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Media id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/v1/pages": {
+      "get": {
+        "tags": [
+          "pages"
+        ],
+        "summary": "`GET /api/v1/pages`",
+        "operationId": "list_pages",
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pages"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pages"
+        ],
+        "summary": "`POST /api/v1/pages`",
+        "operationId": "create_page",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/pages/{slug}": {
+      "get": {
+        "tags": [
+          "pages"
+        ],
+        "summary": "`GET /api/v1/pages/{slug}`",
+        "operationId": "get_page",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Page slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "pages"
+        ],
+        "summary": "`DELETE /api/v1/pages/{slug}`",
+        "operationId": "delete_page",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Page slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "pages"
+        ],
+        "summary": "`PATCH /api/v1/pages/{slug}`",
+        "operationId": "update_page",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Current slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        }
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "`GET /api/v1/settings`",
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "description": "Settings"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "`PATCH /api/v1/settings`",
+        "operationId": "patch_settings",
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        }
+      }
+    },
+    "/api/v1/setup": {
+      "get": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "Bootstrap status",
+        "description": "Reports whether the one-time bootstrap has completed. Available without authentication so the frontend can redirect to the setup wizard.",
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "description": "Current bootstrap status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SetupStatusData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "setup"
+        ],
+        "summary": "Complete the one-time bootstrap",
+        "description": "Creates the single site-wide `root` account. Requires the one-time bootstrap token. An exact keyed retry can replay the sanitized 201 result for 24 hours. A competing setup attempt receives 409 if it loses the transaction race, or 410 if already initialized.",
+        "operationId": "complete",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Key for replay of this exact setup request",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Root account created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SetupResultData"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bootstrap token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another request completed the bootstrap first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Site already initialised",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`GET /api/v1/users`",
+        "operationId": "list_users",
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "1–100, default and cap from site settings",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor from the previous page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Supported order: created_at:desc",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Users"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`POST /api/v1/users`",
+        "operationId": "register",
+        "responses": {
+          "201": {
+            "description": "Registered"
+          }
+        }
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Current user",
+        "description": "Returns the authenticated user together with the resolved permission list and the session count.",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "Current user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UserData"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`PATCH /api/v1/users/me`",
+        "operationId": "patch_me",
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/bookmarks": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`GET /api/v1/users/me/bookmarks`",
+        "operationId": "my_bookmarks",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque continuation cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "1–100, default and cap from site settings",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bookmarked article IDs"
+          },
+          "422": {
+            "description": "Invalid cursor or page size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/password": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Change the current user's password",
+        "description": "Requires the current password. Bumps the user's session version, revokes every other session, and sets a fresh session cookie for this browser.",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Changed"
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`GET /api/v1/users/{id}`",
+        "operationId": "get_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`DELETE /api/v1/users/{id}`",
+        "operationId": "delete_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`PATCH /api/v1/users/{id}`",
+        "operationId": "patch_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}/admin": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`PUT /api/v1/users/{id}/admin`",
+        "operationId": "set_admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}/ban": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`PUT /api/v1/users/{id}/ban`",
+        "operationId": "set_ban",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Banned"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`DELETE /api/v1/users/{id}/ban`",
+        "operationId": "unban_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unbanned"
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}/group": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`PUT /api/v1/users/{id}/group`",
+        "operationId": "set_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}/permissions": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "`PUT /api/v1/users/{id}/permissions`",
+        "operationId": "set_permissions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replaced"
+          }
+        }
+      }
+    },
+    "/en/rss.xml": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Latest English articles.",
+        "operationId": "english_rss",
+        "responses": {
+          "200": {
+            "description": "English RSS",
+            "content": {
+              "application/rss+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Liveness probe",
+        "description": "Reports process liveness only. Never touches PostgreSQL or Valkey, so dependency flapping cannot cause a cluster-wide restart. Always returns 200.",
+        "operationId": "healthz",
+        "responses": {
+          "200": {
+            "description": "Process is alive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_HealthData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Prometheus metrics",
+        "description": "Prometheus text exposition format. When a metrics token is configured, the `X-Metrics-Token` header is required.",
+        "operationId": "metrics",
+        "parameters": [
+          {
+            "name": "X-Metrics-Token",
+            "in": "header",
+            "description": "Metrics access token",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metrics in Prometheus text format",
+            "content": {
+              "text/plain": {}
+            }
+          },
+          "401": {
+            "description": "Missing or invalid metrics token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Readiness probe",
+        "description": "Probes PostgreSQL and Valkey. Returns 200 when both are reachable, 503 otherwise so the load balancer can drain this instance.",
+        "operationId": "readyz",
+        "responses": {
+          "200": {
+            "description": "All dependencies are ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ReadinessData"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "At least one dependency is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/robots.txt": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Disallow all crawlers on the backend",
+        "description": "Explicitly instructs search engine crawlers not to index any backend endpoint.",
+        "operationId": "robots_txt",
+        "responses": {
+          "200": {
+            "description": "Disallow-all robots.txt",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/rss.xml": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Latest Chinese articles.",
+        "operationId": "rss",
+        "responses": {
+          "200": {
+            "description": "Chinese RSS",
+            "content": {
+              "application/rss+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sitemap-{file}": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Sitemap index and numbered parts share the same public dataset.",
+        "operationId": "sitemap",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "description": "index.xml or a numbered part such as 0.xml",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sitemap index or URL set",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown part"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AlertPatchBody": {
+        "type": "object",
+        "properties": {
+          "acknowledged": {
+            "type": "boolean",
+            "description": "Set to `true` to acknowledge the alert."
+          }
+        }
+      },
+      "ApiResponse_HealthData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "`data` payload of `GET /healthz`.",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "description": "Always `ok`."
+              }
+            }
+          },
+          "meta": {
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_LoginData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "登录成功后的 `data`。",
+            "required": [
+              "status",
+              "expires_in"
+            ],
+            "properties": {
+              "challenge_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Challenge id while status is `2fa_required`."
+              },
+              "csrf_token": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "CSRF token to echo back in the `X-CSRF-Token` header on state-changing requests."
+              },
+              "expires_in": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Access token lifetime in seconds.",
+                "minimum": 0
+              },
+              "methods": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "Available second-factor methods."
+              },
+              "status": {
+                "$ref": "#/components/schemas/LoginStatus",
+                "description": "Login outcome."
+              },
+              "user": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UserData",
+                    "description": "The authenticated user. Absent while a second factor is still required."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "meta": {
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_LogoutAllData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "登出全部设备的 `data`。",
+            "required": [
+              "revoked_sessions"
+            ],
+            "properties": {
+              "revoked_sessions": {
+                "type": "integer",
+                "description": "Number of sessions that were revoked.",
+                "minimum": 0
+              }
+            }
+          },
+          "meta": {
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_ReadinessData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "`data` payload of `GET /readyz`.",
+            "required": [
+              "status",
+              "dependencies",
+              "uptime_secs"
+            ],
+            "properties": {
+              "dependencies": {
+                "$ref": "#/components/schemas/Dependencies",
+                "description": "Per-dependency status."
+              },
+              "status": {
+                "type": "string",
+                "description": "Always `ready`."
+              },
+              "uptime_secs": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Seconds since the process started.",
+                "minimum": 0
+              }
+            }
+          },
+          "meta": {
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_SetupResultData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "`POST /setup` 的 `data`。",
+            "required": [
+              "user_id",
+              "username",
+              "group"
+            ],
+            "properties": {
+              "group": {
+                "type": "string",
+                "description": "Always `root`."
+              },
+              "user_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Created root user id."
+              },
+              "username": {
+                "type": "string",
+                "description": "Created root username."
+              }
+            }
+          },
+          "meta": {
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_SetupStatusData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "`GET /setup/status` 的 `data`。",
+            "required": [
+              "setup_completed",
+              "setup_available"
+            ],
+            "properties": {
+              "setup_available": {
+                "type": "boolean",
+                "description": "Whether `POST /setup` will currently accept a request."
+              },
+              "setup_completed": {
+                "type": "boolean",
+                "description": "Whether the one-time bootstrap has already been completed."
+              }
+            }
+          },
+          "meta": {
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_UserData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "用户公开信息。",
+            "required": [
+              "id",
+              "username",
+              "email",
+              "display_name",
+              "bio",
+              "group",
+              "is_admin",
+              "status",
+              "timezone",
+              "permissions",
+              "created_at"
+            ],
+            "properties": {
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Avatar URL (http/https only)."
+              },
+              "bio": {
+                "type": "string",
+                "description": "Short bio."
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Creation timestamp."
+              },
+              "display_name": {
+                "type": "string",
+                "description": "Display name."
+              },
+              "email": {
+                "type": "string",
+                "description": "Email address."
+              },
+              "email_verified_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "Email verification timestamp."
+              },
+              "group": {
+                "type": "string",
+                "description": "Group label (display only, not used for authorisation)."
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "User id."
+              },
+              "is_admin": {
+                "type": "boolean",
+                "description": "Whether the user is a built-in administrator."
+              },
+              "last_login_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "Last successful login timestamp."
+              },
+              "permissions": {
+                "$ref": "#/components/schemas/PermissionMatrix",
+                "description": "Content permissions. The frontend uses this to render menus,\n**but hiding a control is not authorisation** — the server re-checks everything."
+              },
+              "status": {
+                "type": "string",
+                "description": "Account status: `active` or `disabled`."
+              },
+              "timezone": {
+                "type": "string",
+                "description": "IANA time zone name."
+              },
+              "two_factor": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TwoFactorState",
+                    "description": "Second-factor enrolment. Absent on older responses."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "username": {
+                "type": "string",
+                "description": "Username."
+              }
+            }
+          },
+          "meta": {
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ArticleBody": {
+        "type": "object",
+        "required": [
+          "title",
+          "content_md"
+        ],
+        "properties": {
+          "allow_comment": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "require_comment_approval": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ArticlePatch": {
+        "type": "object",
+        "properties": {
+          "allow_comment": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "content_md": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "require_comment_approval": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ArticleStatusBody": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "publish_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Required when `status` is `scheduled` (RFC 3339 with explicit offset)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Target lifecycle state: `published`, `archived`, `scheduled`, `approved`, or `rejected`."
+          }
+        }
+      },
+      "CommentBody": {
+        "type": "object",
+        "required": [
+          "content_md"
+        ],
+        "properties": {
+          "content_md": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CommentModerationBody": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Target moderation state: `visible` (approved) or `rejected`."
+          }
+        }
+      },
+      "Dependencies": {
+        "type": "object",
+        "description": "Per-dependency status reported by `/readyz`.",
+        "required": [
+          "postgresql",
+          "valkey"
+        ],
+        "properties": {
+          "postgresql": {
+            "$ref": "#/components/schemas/DependencyState",
+            "description": "PostgreSQL status."
+          },
+          "valkey": {
+            "$ref": "#/components/schemas/DependencyState",
+            "description": "Valkey status."
+          }
+        }
+      },
+      "DependencyState": {
+        "type": "string",
+        "description": "Availability of a single dependency: `up` or `down`.",
+        "enum": [
+          "up",
+          "down"
+        ]
+      },
+      "DisableBody": {
+        "type": "object",
+        "required": [
+          "password",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Current TOTP or recovery code."
+          },
+          "password": {
+            "type": "string",
+            "description": "Current password."
+          }
+        }
+      },
+      "FieldError": {
+        "type": "object",
+        "description": "字段级校验错误。",
+        "required": [
+          "field",
+          "message"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "出错的字段（JSON Pointer 或字段名）。"
+          },
+          "message": {
+            "type": "string",
+            "description": "人类可读的原因。"
+          }
+        }
+      },
+      "HealthData": {
+        "type": "object",
+        "description": "`data` payload of `GET /healthz`.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Always `ok`."
+          }
+        }
+      },
+      "LoginData": {
+        "type": "object",
+        "description": "登录成功后的 `data`。",
+        "required": [
+          "status",
+          "expires_in"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Challenge id while status is `2fa_required`."
+          },
+          "csrf_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "CSRF token to echo back in the `X-CSRF-Token` header on state-changing requests."
+          },
+          "expires_in": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Access token lifetime in seconds.",
+            "minimum": 0
+          },
+          "methods": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Available second-factor methods."
+          },
+          "status": {
+            "$ref": "#/components/schemas/LoginStatus",
+            "description": "Login outcome."
+          },
+          "user": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserData",
+                "description": "The authenticated user. Absent while a second factor is still required."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "description": "`POST /auth/login` 请求体。",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Password."
+          },
+          "username": {
+            "type": "string",
+            "description": "Username (case-insensitive)."
+          }
+        }
+      },
+      "LoginStatus": {
+        "type": "string",
+        "description": "登录结果的 `status` 取值。",
+        "enum": [
+          "authenticated",
+          "2fa_required",
+          "2fa_enrollment_required"
+        ]
+      },
+      "LogoutAllData": {
+        "type": "object",
+        "description": "登出全部设备的 `data`。",
+        "required": [
+          "revoked_sessions"
+        ],
+        "properties": {
+          "revoked_sessions": {
+            "type": "integer",
+            "description": "Number of sessions that were revoked.",
+            "minimum": 0
+          }
+        }
+      },
+      "PasswordBody": {
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "properties": {
+          "current_password": {
+            "type": "string"
+          },
+          "new_password": {
+            "type": "string"
+          }
+        }
+      },
+      "PasswordRegen": {
+        "type": "object",
+        "required": [
+          "password",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Current TOTP or recovery code."
+          },
+          "password": {
+            "type": "string",
+            "description": "Current password."
+          }
+        }
+      },
+      "PermissionMatrix": {
+        "type": "object",
+        "description": "`POST /users/me` 响应里的内容权限。",
+        "required": [
+          "post",
+          "comment"
+        ],
+        "properties": {
+          "comment": {
+            "$ref": "#/components/schemas/ScopedMask",
+            "description": "Comment permissions."
+          },
+          "post": {
+            "$ref": "#/components/schemas/ScopedMask",
+            "description": "Article permissions."
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "description": "RFC 9457 响应体。",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail"
+        ],
+        "properties": {
+          "ban_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "封禁原因（仅 `account-banned` 携带）。"
+          },
+          "banned_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "封禁截止时间（仅 `account-banned` 携带；缺省表示永久封禁）。"
+          },
+          "detail": {
+            "type": "string",
+            "description": "本次问题的具体说明。"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "description": "字段级错误列表（仅校验类错误携带）。"
+          },
+          "instance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "出错的具体请求路径。"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "HTTP 状态码。",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "description": "简短、稳定、人类可读的标题。"
+          },
+          "type": {
+            "type": "string",
+            "description": "问题类型的稳定标识 URI。"
+          }
+        }
+      },
+      "ReadinessData": {
+        "type": "object",
+        "description": "`data` payload of `GET /readyz`.",
+        "required": [
+          "status",
+          "dependencies",
+          "uptime_secs"
+        ],
+        "properties": {
+          "dependencies": {
+            "$ref": "#/components/schemas/Dependencies",
+            "description": "Per-dependency status."
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `ready`."
+          },
+          "uptime_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds since the process started.",
+            "minimum": 0
+          }
+        }
+      },
+      "ScopedMask": {
+        "type": "object",
+        "description": "`own` / `other` 两个范围的十六进制掩码。",
+        "required": [
+          "own",
+          "other"
+        ],
+        "properties": {
+          "other": {
+            "type": "string",
+            "description": "Mask for other people's resources, one hex digit."
+          },
+          "own": {
+            "type": "string",
+            "description": "Mask for resources created by the user, one hex digit."
+          }
+        }
+      },
+      "SetupRequest": {
+        "type": "object",
+        "description": "`POST /setup` 请求体。",
+        "required": [
+          "token",
+          "username",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email for the site-wide root account."
+          },
+          "password": {
+            "type": "string",
+            "description": "Password (at least 12 characters, weak-password list applied)."
+          },
+          "token": {
+            "type": "string",
+            "description": "One-time bootstrap token read from the token file or startup stdout."
+          },
+          "username": {
+            "type": "string",
+            "description": "Username for the site-wide root account."
+          }
+        }
+      },
+      "SetupResultData": {
+        "type": "object",
+        "description": "`POST /setup` 的 `data`。",
+        "required": [
+          "user_id",
+          "username",
+          "group"
+        ],
+        "properties": {
+          "group": {
+            "type": "string",
+            "description": "Always `root`."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Created root user id."
+          },
+          "username": {
+            "type": "string",
+            "description": "Created root username."
+          }
+        }
+      },
+      "SetupStatusData": {
+        "type": "object",
+        "description": "`GET /setup/status` 的 `data`。",
+        "required": [
+          "setup_completed",
+          "setup_available"
+        ],
+        "properties": {
+          "setup_available": {
+            "type": "boolean",
+            "description": "Whether `POST /setup` will currently accept a request."
+          },
+          "setup_completed": {
+            "type": "boolean",
+            "description": "Whether the one-time bootstrap has already been completed."
+          }
+        }
+      },
+      "TwoFactorState": {
+        "type": "object",
+        "description": "两步验证开关。",
+        "required": [
+          "totp_enabled",
+          "email_enabled"
+        ],
+        "properties": {
+          "email_enabled": {
+            "type": "boolean",
+            "description": "邮箱验证码已启用。"
+          },
+          "totp_enabled": {
+            "type": "boolean",
+            "description": "TOTP 已确认。"
+          }
+        }
+      },
+      "UserData": {
+        "type": "object",
+        "description": "用户公开信息。",
+        "required": [
+          "id",
+          "username",
+          "email",
+          "display_name",
+          "bio",
+          "group",
+          "is_admin",
+          "status",
+          "timezone",
+          "permissions",
+          "created_at"
+        ],
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Avatar URL (http/https only)."
+          },
+          "bio": {
+            "type": "string",
+            "description": "Short bio."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp."
+          },
+          "display_name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address."
+          },
+          "email_verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Email verification timestamp."
+          },
+          "group": {
+            "type": "string",
+            "description": "Group label (display only, not used for authorisation)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "User id."
+          },
+          "is_admin": {
+            "type": "boolean",
+            "description": "Whether the user is a built-in administrator."
+          },
+          "last_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Last successful login timestamp."
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/PermissionMatrix",
+            "description": "Content permissions. The frontend uses this to render menus,\n**but hiding a control is not authorisation** — the server re-checks everything."
+          },
+          "status": {
+            "type": "string",
+            "description": "Account status: `active` or `disabled`."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA time zone name."
+          },
+          "two_factor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TwoFactorState",
+                "description": "Second-factor enrolment. Absent on older responses."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "username": {
+            "type": "string",
+            "description": "Username."
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "ops",
+      "description": "Operational endpoints: liveness, readiness and metrics"
+    }
+  ]
+}

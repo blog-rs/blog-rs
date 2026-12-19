@@ -1,0 +1,141 @@
+name: Frontend CI
+
+# 设计文档 §15 / 提示词 §8 的验收项在这里逐条强制：
+# lint → typecheck → test（含 5 条不可跳过用例）→ build（纯静态）→
+# 体积预算 → 契约副本一致性 → E2E（含 axe）。
+#
+# 关于数据源：CI 里的构建默认用 fixtures（BLOG_ENV=ci，允许），用于独立验证静态前端。
+# 真实生产的构建必须 BLOG_DATA_SOURCE=api（见 rebuild.yml）。
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: frontend
+
+env:
+  # Astro 会尝试写 ~/.config/astro 做匿名统计；CI 里没必要，也避免权限问题。
+  ASTRO_TELEMETRY_DISABLED: '1'
+  BLOG_DATA_SOURCE: fixtures
+  BLOG_ENV: ci
+  # 浏览器装在工作区里，避免污染 runner 的 HOME 缓存策略
+  PLAYWRIGHT_BROWSERS_PATH: .playwright-browsers
+
+jobs:
+  quality:
+    name: lint / typecheck / unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: 格式检查
+        run: pnpm format:check
+
+      - name: Typecheck（astro check + vue-tsc，.vue 只有 vue-tsc 会查）
+        run: pnpm typecheck
+
+      - name: Unit tests（含 §7 的 5 条不可跳过用例）
+        run: pnpm test
+
+      - name: API contract and generated types
+        run: |
+          pnpm check:api-copy
+          pnpm gen:api-types
+          git diff --exit-code -- src/lib/api/schema.gen.ts
+
+  build:
+    name: build / budgets
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build（纯静态产物）
+        run: pnpm build
+
+      - name: 断言产物不依赖 Node 运行时
+        run: |
+          test -f dist/app/index.html
+          test -f dist/en/app/index.html
+          test -f dist/404.html
+          test -f dist/rss.xml
+          test -f dist/sitemap-index.xml
+          # 产物里不允许出现服务端入口
+          test ! -e dist/server
+
+      - name: 体积预算（公共页 JS ≤ 30 KB、CSS ≤ 20 KB、后台 ≤ 250 KB，均为 gzip）
+        run: pnpm check:budgets
+
+      - name: 上传静态产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: frontend/dist
+
+  e2e:
+    name: e2e / a11y
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: E2E（含 axe 无障碍扫描）
+        run: pnpm e2e
+
+      - name: 上传失败现场
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results

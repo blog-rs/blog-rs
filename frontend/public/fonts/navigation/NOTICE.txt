@@ -1,0 +1,11 @@
+Blog navigation icon font subsets
+
+fa-free-7.3.1-navigation.woff2 is a renamed subset of Font Awesome Free
+7.3.1 Classic Solid. Original copyright and license in font-awesome-license.txt.
+Source: https://github.com/FortAwesome/Font-Awesome/tree/7.3.1
+
+nerd-symbols-3.5.1-navigation.woff2 is a renamed subset of the Nerd Fonts
+v3.5.1 Symbols Only font containing the Octicons archive and search glyphs.
+Copyright and licenses in nerd-fonts-license.txt and octicons-license.txt.
+Sources: https://github.com/ryanoasis/nerd-fonts/tree/v3.5.1
+         https://github.com/primer/octicons

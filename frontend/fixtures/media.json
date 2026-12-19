@@ -1,0 +1,27 @@
+{
+  "data": [
+    {
+      "id": "med-0000-0000-0000-000000000001",
+      "url": "/media/med-0000-0000-0000-000000000001",
+      "filename": "cover-async.png",
+      "mime": "image/png",
+      "size_bytes": 184320,
+      "width": 1200,
+      "height": 800,
+      "uploaded_by": "usr-0000-0000-0000-000000000001",
+      "created_at": "2026-09-27T02:00:00Z"
+    },
+    {
+      "id": "med-0000-0000-0000-000000000002",
+      "url": "/media/med-0000-0000-0000-000000000002",
+      "filename": "diagram-cursor.webp",
+      "mime": "image/webp",
+      "size_bytes": 96000,
+      "width": 800,
+      "height": 600,
+      "uploaded_by": "usr-0000-0000-0000-000000000001",
+      "created_at": "2026-09-11T02:00:00Z"
+    }
+  ],
+  "meta": { "page_size": 20, "next_cursor": null, "has_more": false }
+}

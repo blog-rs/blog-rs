@@ -1,0 +1,70 @@
+# 个人博客 —— 单一仓库的忽略规则
+#
+# 约定：本文件是**唯一**的忽略清单（backend/ 与 frontend/ 下不再各放一份）。
+# 原则：凡是「可由构建/安装/运行重新生成」或「含机密」的东西都不入库。
+
+# ---------------------------------------------------------------- 操作系统 / 编辑器
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.orig
+*.rej
+
+# ---------------------------------------------------------------- 机密与运行时状态
+# .env 只允许提交示例文件；真实凭据永不入库
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secret.key
+csrf.key
+
+# 后端运行时目录：bootstrap-token、jwt-secret、用户上传的媒体
+# （backend/auth/bootstrap.rs 会在这里生成一次性引导令牌，泄露即等于交出初始化权）
+backend/run/
+
+# ---------------------------------------------------------------- Rust / Cargo
+# 11 GB 级构建产物
+backend/target/
+frontend/gateway/target/
+/artifacts/
+# 本项目把 CARGO_HOME 与离线缓存放在工作区内（见 Makefile 的 seed-cargo-cache），
+# 两者都可由 `make seed-cargo-cache` / `cargo fetch` 重新生成
+backend/.cargo-home/
+backend/.cargo-cache/
+backend/.build.log
+
+# ---------------------------------------------------------------- Node / Astro
+node_modules/
+frontend/dist/
+frontend/.astro/
+# pnpm 使用工作区内的 store 与 state（见 frontend/.npmrc）
+frontend/.pnpm-store/
+frontend/.pnpm-cache/
+frontend/.pnpm-state/
+# Playwright 浏览器按工作区存放（沙箱不允许写 ~/Library/Caches）
+frontend/.playwright-browsers/
+*.tsbuildinfo
+
+# ---------------------------------------------------------------- 测试与诊断产物
+scripts/.state/
+scripts/reports/
+scripts/secrets.local.json
+scripts/config.json
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+frontend/e2e/.auth/
+
+# ---------------------------------------------------------------- 日志
+*.log
+
+# Local code quality tools
+.venv/
+__pycache__/
+.ruff_cache/

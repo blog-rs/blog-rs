@@ -1,0 +1,14 @@
+---
+/**
+ * 空状态占位（零 JS、无插图，避免额外请求）。
+ */
+interface Props {
+  message: string;
+}
+
+const {message} = Astro.props;
+---
+
+<p class="card p-6 text-center text-fg-muted" role="status">
+  {message}
+</p>

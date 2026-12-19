@@ -1,0 +1,26 @@
+---
+/**
+ * 404 视图。
+ */
+import {type Locale, createTranslator, localePath} from '@/i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const {locale} = Astro.props;
+const {t} = createTranslator(locale);
+---
+
+<section class="butterfly-not-found">
+  <h1 class="mt-0 text-3xl font-bold">{t('common.notFound.heading')}</h1>
+  <p class="mt-3 text-fg-muted">{t('common.notFound.description')}</p>
+  <p class="mt-6 flex flex-wrap justify-center gap-3">
+    <a class="btn btn-primary" href={localePath('/', locale)}>
+      {t('common.notFound.backHome')}
+    </a>
+    <a class="btn" href={localePath('/articles', locale)}>
+      {t('common.notFound.backArticles')}
+    </a>
+  </p>
+</section>

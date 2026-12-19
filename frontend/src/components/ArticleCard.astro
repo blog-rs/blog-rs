@@ -1,0 +1,56 @@
+---
+import {type Locale, contentLocale, createTranslator, localePath} from '@/i18n';
+import {formatTimeField} from '@/lib/datetime';
+import type {ArticleSummary} from '@/lib/api/types';
+
+interface Props {
+  article: ArticleSummary;
+  locale: Locale;
+  index: number;
+}
+
+const {article, locale, index} = Astro.props;
+const {t} = createTranslator(locale);
+const language = contentLocale(article.locale);
+const published = formatTimeField(article, 'published_at', locale, {
+  withTime: false,
+});
+const minutes = article.reading_minutes;
+const covers = ['river', 'forest', 'coast'];
+---
+
+<article class="butterfly-post butterfly-panel">
+  <div class="butterfly-post__cover">
+    <img
+      src={`/butterfly/${covers[index % covers.length]}.webp`}
+      width="960"
+      height="320"
+      alt=""
+      loading="lazy"
+      decoding="async"
+    />
+  </div>
+  <div class="butterfly-post__copy">
+    <h2 class="butterfly-post__title">
+      <a href={localePath(`/articles/${article.slug}`, locale)} lang={language}>
+        {article.title}
+      </a>
+    </h2>
+    <p class="butterfly-post__meta">
+      {published && (
+        <time datetime={article.published_at ?? undefined}>{published}</time>
+      )}
+      {article.category && (
+        <a href={localePath(`/categories/${article.category.slug}`, locale)}>
+          {article.category.name}
+        </a>
+      )}
+      <span>{t('common.units.minutesRead', {count: minutes})}</span>
+    </p>
+    {article.summary && (
+      <p lang={language} class="butterfly-post__summary">
+        {article.summary}
+      </p>
+    )}
+  </div>
+</article>
