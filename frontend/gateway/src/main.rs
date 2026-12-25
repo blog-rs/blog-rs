@@ -138,7 +138,10 @@ impl Gateway {
         ) {
             return Some(status);
         }
-        if self.security.is_blocked_user_agent(&incoming.headers) {
+        if self
+            .security
+            .is_blocked_user_agent(&incoming.method, path, &incoming.headers)
+        {
             return Some(StatusCode::FORBIDDEN);
         }
         // Per-IP rate limiting (stricter bucket on scrape-sensitive endpoints)

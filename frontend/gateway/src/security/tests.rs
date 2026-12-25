@@ -13,7 +13,10 @@ fn blocks_scanners_and_ai_scrapers_but_allows_search_engines() {
     ] {
         let mut headers = HeaderMap::new();
         headers.insert(header::USER_AGENT, HeaderValue::from_str(bad).unwrap());
-        assert!(policy.is_blocked_user_agent(&headers), "should block {bad}");
+        assert!(
+            policy.is_blocked_user_agent(&Method::GET, "/", &headers),
+            "should block {bad}"
+        );
     }
     for good in [
         "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
@@ -24,10 +27,41 @@ fn blocks_scanners_and_ai_scrapers_but_allows_search_engines() {
         let mut headers = HeaderMap::new();
         headers.insert(header::USER_AGENT, HeaderValue::from_str(good).unwrap());
         assert!(
-            !policy.is_blocked_user_agent(&headers),
+            !policy.is_blocked_user_agent(&Method::GET, "/", &headers),
             "should allow {good}"
         );
     }
+}
+
+#[test]
+fn anthropic_bots_can_only_read_robots_txt() {
+    let policy = SecurityPolicy::default();
+    let mut headers = HeaderMap::new();
+    for bot in [
+        "ClaudeBot",
+        "Claude-User",
+        "CLAUDE-SearchBot",
+        "Claude-Web",
+        "anthropic-ai",
+    ] {
+        let ua = format!("Mozilla/5.0 (compatible; {bot}/1.0; Googlebot/2.1)");
+        headers.insert(header::USER_AGENT, HeaderValue::from_str(&ua).unwrap());
+        for path in ["/", "/api/v1/articles", "/rss.xml", "/robots.txt/"] {
+            assert!(
+                policy.is_blocked_user_agent(&Method::GET, path, &headers),
+                "{bot} {path}"
+            );
+        }
+        for method in [Method::GET, Method::HEAD] {
+            assert!(!policy.is_blocked_user_agent(&method, "/robots.txt", &headers));
+        }
+        assert!(policy.is_blocked_user_agent(&Method::POST, "/robots.txt", &headers));
+    }
+    headers.insert(
+        header::USER_AGENT,
+        HeaderValue::from_static("sqlmap ClaudeBot"),
+    );
+    assert!(policy.is_blocked_user_agent(&Method::GET, "/robots.txt", &headers));
 }
 
 #[test]

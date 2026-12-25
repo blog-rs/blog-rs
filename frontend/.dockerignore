@@ -1,5 +1,6 @@
 **
 !Dockerfile
+!LICENSE
 !.npmrc
 !package.json
 !pnpm-lock.yaml

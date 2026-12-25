@@ -26,6 +26,17 @@ jobs:
         aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     steps:
       - uses: actions/checkout@v7
+      - name: Verify licenses in Docker build contexts
+        run: |
+          cmp LICENSE backend/LICENSE
+          cmp LICENSE frontend/LICENSE
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Test vulnerability severity gate
+        run: |
+          python3 -m pip install --require-hashes -r scripts/quality/requirements-security.txt
+          python3 -m unittest discover -s scripts -p 'test_vulnerability_gate.py'
       - name: Check release versions
         if: github.ref_type == 'tag'
         run: |

@@ -29,7 +29,7 @@ RUN apk add --no-cache build-base cmake
 
 # 先单独拷贝依赖描述与镜像配置，让依赖层能被缓存
 COPY .cargo/config.toml .cargo/config.toml
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock LICENSE ./
 COPY migrations ./migrations
 COPY src ./src
 COPY examples ./examples
@@ -71,6 +71,9 @@ RUN CARGO_NET_OFFLINE=true \
 # 运行基座
 # ============================================================
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS runtime-base
+
+LABEL org.opencontainers.image.licenses="LicenseRef-MITNC-1.0"
+COPY LICENSE /usr/share/doc/blog-backend/LICENSE
 
 # 默认 JWT 密钥、引导令牌和媒体都写入 /app/run。
 COPY --from=build-base --chown=10001:10001 /runtime/ /app/

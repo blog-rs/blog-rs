@@ -69,6 +69,37 @@ fn seo_feed_detection_matches_only_feeds_and_sitemaps() {
 }
 
 #[tokio::test]
+async fn direct_backend_blocks_anthropic_bots_except_for_robots_txt() {
+    use axum::{Router, body::Body, http::StatusCode, middleware, routing::get};
+    use tower::ServiceExt as _;
+
+    let app = Router::new()
+        .route("/rss.xml", get(|| async { "<rss/>" }))
+        .route("/robots.txt", get(crate::api::handlers::health::robots_txt))
+        .layer(middleware::from_fn(exploit_guard));
+    for bot in [
+        "ClaudeBot",
+        "Claude-User",
+        "Claude-SearchBot",
+        "Claude-Web",
+        "anthropic-ai",
+    ] {
+        for (path, status) in [
+            ("/robots.txt", StatusCode::OK),
+            ("/rss.xml", StatusCode::FORBIDDEN),
+        ] {
+            let request = Request::builder()
+                .uri(path)
+                .header(header::USER_AGENT, format!("Mozilla/5.0 ({bot}/1.0)"))
+                .body(Body::empty())
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), status, "{bot} {path}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn middleware_enforces_security_headers_anti_indexing_and_exploit_guard() {
     use axum::{Router, body::Body, http::StatusCode, middleware, routing::get};
     use http_body_util::BodyExt as _;

@@ -19,7 +19,7 @@ ARG NPM_REGISTRY=https://registry.npmmirror.com
 RUN --mount=type=cache,target=/src/.pnpm-store \
     pnpm install --frozen-lockfile --registry="$NPM_REGISTRY"
 
-COPY astro.config.mjs tsconfig.json ./
+COPY astro.config.mjs tsconfig.json LICENSE ./
 COPY fixtures/ ./fixtures/
 COPY public/ ./public/
 COPY src/ ./src/
@@ -38,6 +38,7 @@ WORKDIR /src
 # Pingora 的 zlib-ng 依赖由 CMake 编译。
 RUN apk add --no-cache build-base cmake
 
+COPY LICENSE /LICENSE
 COPY gateway/Cargo.toml gateway/Cargo.lock ./
 COPY gateway/src/ ./src/
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
@@ -45,6 +46,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
+LABEL org.opencontainers.image.licenses="LicenseRef-MITNC-1.0"
 COPY --from=builder /src/target/release/blog-gateway /usr/local/bin/blog-gateway
 COPY --from=static-files /src/dist/ /var/www/blog/
 USER 65532:65532

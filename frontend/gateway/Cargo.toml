@@ -2,7 +2,7 @@
 name = "blog-gateway"
 version = "0.0.1-alpha"
 edition = "2024"
-license = "Apache-2.0"
+license-file = "../LICENSE"
 publish = false
 
 [dependencies]

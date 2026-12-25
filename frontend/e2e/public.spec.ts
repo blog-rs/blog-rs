@@ -9,6 +9,21 @@ import AxeBuilder from '@axe-core/playwright';
 import {expect, test} from '@playwright/test';
 import {JSDOM} from 'jsdom';
 
+test('robots.txt 对 Anthropic 爬虫逐一声明全站禁抓', async ({request}) => {
+  const robots = await request.get('/robots.txt');
+  expect(robots.ok()).toBe(true);
+  const groups = (await robots.text()).trim().split(/\n\n+/);
+  for (const bot of [
+    'ClaudeBot',
+    'Claude-User',
+    'Claude-SearchBot',
+    'Claude-Web',
+    'anthropic-ai',
+  ]) {
+    expect(groups).toContain(`User-agent: ${bot}\nDisallow: /`);
+  }
+});
+
 test('爬虫从 robots.txt 发现公开内容的 sitemap', async ({request}) => {
   const robots = await request.get('/robots.txt');
   expect(robots.ok()).toBe(true);

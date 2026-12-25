@@ -94,6 +94,8 @@ jobs:
           test -f dist/404.html
           test -f dist/rss.xml
           test -f dist/sitemap-index.xml
+          cmp ../LICENSE LICENSE
+          cmp LICENSE dist/LICENSE.txt
           # 产物里不允许出现服务端入口
           test ! -e dist/server
 

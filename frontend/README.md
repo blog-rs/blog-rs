@@ -1,5 +1,8 @@
 # 个人博客前端
 
+> **blog-rs 采用源码可用（Source Available）许可证，不是开源软件。**
+> 项目采用 [MIT + NO CLAUDE 许可证（MITNC-1.0）](LICENSE)。第 2 条明确排除 Anthropic 及其关联方，因此不符合 [OSI 开源定义第 5 条](https://opensource.org/osd)。第三方组件和素材保留各自的许可证。
+
 Astro 7、Vue 3、Tailwind CSS 4 和 TypeScript 的博客前端。构建产物可由静态服务器提供。
 浏览器通过同源 API 加载公共内容；RSS 和预生成的站外确认页可直接访问。
 
@@ -339,7 +342,7 @@ docker compose up -d --no-build
 `artifacts/image-security/` 下保留 Node.js、后端 Rust 和 Pingora Rust 的
 CycloneDX SBOM、镜像 ID、漏洞数据库元数据及 JSON 扫描报告。脚本更新漏洞库后
 扫描三个清单和两个最终镜像，并执行 `docker-cis-1.6.0` 自动检查。
-漏洞、自动合规项或本地审计检查失败会阻止镜像获得交付标签。
+Trivy 对三个清单和两个镜像保留全部漏洞记录。LOW 和 MEDIUM 在 GitHub Actions 中逐条显示为警告，允许流水线继续和 PR 合并。HIGH、CRITICAL、未知等级、扫描失败或无效报告会阻断。后端的 `audit`、`deny` 必需检查按 RustSec 的 CVSS 基础评分执行相同策略。密钥泄漏、CIS 合规、许可证和文件系统检查仍按原规则执行。
 
 | CIS Docker | 验证证据 |
 |---|---|
@@ -435,5 +438,7 @@ Playwright 使用静态构建产物和同源 mock API。真实网关上的 CSP�
 Markdown 源码和预览，媒体库可复制图片链接。
 
 部署验收时，发布一篇测试文章，在新浏览器会话中分别直接打开中文和英文入口的文章地址并刷新。检查地址保留、界面语言和正文加载，再检查对应语言的 RSS 是否立即包含新文章。仓库的[重建工作流](../.github/workflows/rebuild.yml)每 30 分钟调度一次，也支持手动触发。
+
+站点在 `/robots.txt` 中对 [Anthropic 的三种爬虫](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler)（`ClaudeBot`、`Claude-User`、`Claude-SearchBot`）及旧标识 `Claude-Web`、`anthropic-ai` 分别声明 `Disallow: /`。Pingora 默认允许这些爬虫用 GET 或 HEAD 读取规则，对其页面、资源、API、RSS 和 Sitemap 请求返回 403。设置 `BLOG_GATEWAY_ANTI_SCRAPE=false` 会关闭网关的 UA 拦截，静态规则和后端独立拦截仍生效。UA 可以伪造，无法据此识别所有抓取来源。
 
 爬虫通过 `/robots.txt` 中的 `Sitemap` 指令发现 `/sitemap-index.xml`。部署后从线上 `robots.txt` 跟进索引及其引用的 XML 文件（如 `/sitemap-0.xml`），确认都可通过网关访问，且 `<loc>` 使用对外域名。每次静态构建会列出构建时公开的文章、独立页面、分类和公共列表页。文章按正文语言列出规范 URL，使用仓库内的 Pingora 网关时，RSS 和 sitemap 请求优先转发到后端，按数据库当前公开内容生成。发布、归档和删除后无需重建，纯静态托管仍使用构建期快照。

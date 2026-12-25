@@ -1,5 +1,8 @@
 # 个人博客系统（Rust / Axum + Astro / Vue + Pingora）
 
+> **blog-rs 采用源码可用（Source Available）许可证，不是开源软件。**
+> 项目采用 [MIT + NO CLAUDE 许可证（MITNC-1.0）](LICENSE)。第 2 条明确排除 Anthropic 及其关联方，因此不符合 [OSI 开源定义第 5 条](https://opensource.org/osd)。第三方组件和素材保留各自的许可证。
+
 中英文双语个人博客系统，采用「**纯静态前端外壳 + Cloudflare Pingora 同源网关 + Rust/Axum RESTful 后端 + PostgreSQL 17 / Valkey 8**」一体化架构。支持 Kubernetes（Helm Chart）与 Docker Compose 两种开箱即用的生产/本地部署形态。
 
 本仓库包含应用源码、镜像构建脚本与 Docker Compose 配置。另见 [设计与分析文档](https://github.com/blog-rs/docs) 和 [Helm 部署仓库](https://github.com/blog-rs/helm-charts)。
@@ -12,6 +15,7 @@
   - 前端提供中英文 `canonical` / `hreflang`、Open Graph / Twitter Card、文章直达服务端元数据注入、实时双语 RSS 与分片 Sitemap 及精细化 `robots.txt`；
   - 后端独立返回 `GET /robots.txt`（`Disallow: /`），除经前端代理的公开 RSS/Sitemap 外所有响应均注入 `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex`，且生产环境默认隐藏 `/openapi.json`。
 - **统一防爬、防盗链与防 Exploit**：
+  - 前端 `robots.txt` 对 Anthropic 爬虫声明全站禁止抓取。网关与后端均按 User-Agent 拦截，允许爬虫读取规则，其他内容请求返回 403。详见[前端说明](frontend/README.md)。
   - 网关层拦截常见漏洞扫描器与恶意爬虫/AI 抓取 UA（同时放行 Googlebot/Bingbot/Baiduspider 等主流搜索引擎），实施按 IP 分级限流、图片/字体/媒体 Referer 防盗链、路径遍历与扫描探测路径拦截，并注入严格 CSP（零内联脚本/样式）、`Permissions-Policy`、`COOP`/`CORP` 与 HTTPS HSTS；
   - 后端层实施 `exploit_guard`、`browser_guard`（`Origin`/`Referer`/`Sec-Fetch-Site` 校验）、`HttpOnly + SameSite=Strict` Cookie 会话、`X-CSRF-Token` 服务端绑定双提交、`session_version` 即时会话吊销、TOTP 两步验证、媒体防盗链与沙箱响应头、按用户 JSONB 位掩码权限（无权限统一返回 404 防枚举）。
 

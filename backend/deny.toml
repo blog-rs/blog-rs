@@ -1,7 +1,7 @@
 # ============================================================================
 # cargo-deny 配置
 #
-# 谁在用：`.github/workflows/ci.yml` 的 `deny` job 执行 `cargo deny check`，
+# 谁在用：`.github/workflows/backend-ci.yml` 的 `deny` job 执行 `cargo deny check`，
 #        一次性跑四类检查：
 #   [licenses]   依赖许可证是否在允许清单内
 #   [bans]       是否出现重复版本 / 通配符版本等可疑依赖
@@ -22,7 +22,7 @@
 # 因此 GPL-2.0 / GPL-3.0 / AGPL-3.0 等 GPL 系许可证天然被拒绝——
 # cargo-deny 没有单独的 deny 列表，「拒绝」就是「不写进白名单」。
 #
-# 这是需求方的选择：本项目自身以 Apache-2.0 发布，不接受 Copyleft 传染。
+# 项目自身使用 MITNC-1.0，下面的允许清单仅用于依赖。
 # 如业务上确需引入 GPL 依赖，请在此显式追加并做评审，不要删除本注释。
 allow = [
     "MIT",
@@ -38,6 +38,16 @@ allow = [
 ]
 # 说明：白名单里暂时用不到的许可证只会产生 warning（unused-allowed-license 默认 warn），
 # 不会让 CI 失败，所以宁可先把常见宽松许可列全一点。
+
+# 自定义许可证只对本项目生效，并核对 LICENSE 的内容。
+[[licenses.clarify]]
+crate = "blog-backend"
+expression = "LicenseRef-MITNC-1.0"
+license-files = [{ path = "LICENSE", hash = 0x20af5ede }]
+
+[[licenses.exceptions]]
+crate = "blog-backend"
+allow = ["LicenseRef-MITNC-1.0"]
 
 # 逐 crate 的例外：只给指定 crate 放行某个许可证，而不是全局允许。
 # 这样既能让当前依赖图通过，又不会把这两个许可证"顺带"允许给将来的新依赖。
@@ -70,8 +80,8 @@ wildcards = "deny"
 # [advisories] 漏洞检查（RustSec Advisory DB）
 # ---------------------------------------------------------------------------
 [advisories]
-# 漏洞检查默认即开启：数据库中标记为 vulnerability / unsound 的公告一律报错，
-# 本段留空（不忽略任何公告）就是最严格的状态。
+# CI 通过 scripts/vulnerability_gate.py 读取完整漏洞报告，LOW/MEDIUM 仅告警。
+# 其他级别、未评分的漏洞和其他检查错误仍会阻断。直接运行 cargo deny check 更严格。
 #
 # 如何临时忽略某个公告（确认真实不受影响 + 上游尚未发版时才用）：
 #   ignore = [
