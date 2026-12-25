@@ -1,6 +1,6 @@
 //! Gateway-level anti-scraping, anti-hotlinking, exploit defense, and rate limiting.
 
-use http::{HeaderMap, header};
+use http::{HeaderMap, Method, header};
 mod exploit;
 mod rate_limit;
 #[cfg(test)]
@@ -46,8 +46,6 @@ const DEFAULT_BLOCKED_AGENTS: &[&str] = &[
     "bytespider",
     "gptbot",
     "ccbot",
-    "claudebot",
-    "anthropic-ai",
     "amazonbot",
     "petalbot",
     "semrushbot",
@@ -56,6 +54,15 @@ const DEFAULT_BLOCKED_AGENTS: &[&str] = &[
     "dotbot",
     "dataforseobot",
     "barkrowler",
+];
+
+// Keep these in sync with the site's robots.txt directives.
+const ANTHROPIC_BOTS: &[&str] = &[
+    "claudebot",
+    "claude-user",
+    "claude-searchbot",
+    "claude-web",
+    "anthropic-ai",
 ];
 
 #[derive(Debug, Clone)]
@@ -124,25 +131,21 @@ impl SecurityPolicy {
         policy
     }
 
-    pub fn is_blocked_user_agent(&self, headers: &HeaderMap) -> bool {
+    pub fn is_blocked_user_agent(&self, method: &Method, path: &str, headers: &HeaderMap) -> bool {
         if !self.anti_scrape {
             return false;
         }
-        let Some(ua) = headers
-            .get(header::USER_AGENT)
-            .and_then(|v| v.to_str().ok())
-            .map(|s| s.trim().to_ascii_lowercase())
-        else {
-            return false;
-        };
-        if ua.is_empty() {
-            return false;
-        }
-        // Legitimate search engines are always allowed for SEO indexing.
-        if ALLOWED_SEARCH_BOTS.iter().any(|bot| ua.contains(bot)) {
-            return false;
-        }
-        self.blocked_agents.iter().any(|needle| ua.contains(needle))
+        let reads_robots = path == "/robots.txt" && matches!(*method, Method::GET | Method::HEAD);
+        // UA 由客户端自报。逐个检查，不因同时声明 Googlebot 而绕过黑名单。
+        headers.get_all(header::USER_AGENT).iter().any(|value| {
+            let ua = String::from_utf8_lossy(value.as_bytes()).to_ascii_lowercase();
+            if ANTHROPIC_BOTS.iter().any(|token| ua.contains(token)) {
+                return !reads_robots
+                    || self.blocked_agents.iter().any(|needle| ua.contains(needle));
+            }
+            !ALLOWED_SEARCH_BOTS.iter().any(|bot| ua.contains(bot))
+                && self.blocked_agents.iter().any(|needle| ua.contains(needle))
+        })
     }
 
     pub fn check_hotlink(&self, path: &str, headers: &HeaderMap) -> bool {

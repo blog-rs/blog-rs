@@ -4,7 +4,7 @@ version = "0.0.1-alpha"
 edition = "2024"
 rust-version = "1.94"
 description = "个人博客后端服务（Rust / axum / sqlx / PostgreSQL / Valkey）"
-license = "Apache-2.0"
+license-file = "LICENSE"
 publish = false
 
 [dependencies]
