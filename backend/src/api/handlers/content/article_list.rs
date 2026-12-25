@@ -9,7 +9,7 @@ use crate::repo::articles::ArticleSort;
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
-use chrono::DateTime;
+use jiff::Timestamp;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -50,7 +50,7 @@ pub async fn list_articles(
     };
     let cursor = match pagination::cursor_of(query.cursor.as_deref()).and_then(|cursor| {
         if sort != ArticleSort::ViewCountDesc
-            && cursor.is_some_and(|c| DateTime::from_timestamp_micros(c.key).is_none())
+            && cursor.is_some_and(|c| Timestamp::from_microsecond(c.key).is_err())
         {
             Err(pagination::invalid_cursor())
         } else {

@@ -1,6 +1,6 @@
 //! 点赞与收藏。重复 PUT 是幂等的，删除不存在的记录也成功。
 
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -131,7 +131,7 @@ pub struct BookmarkRow {
     /// Article saved by this bookmark.
     pub article_id: Uuid,
     /// Ordering timestamp.
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
 }
 
 /// 我的收藏，新的在前。
@@ -141,7 +141,7 @@ pub struct BookmarkRow {
 pub async fn list_bookmarks(
     pool: &PgPool,
     user_id: Uuid,
-    after: Option<(DateTime<Utc>, Uuid)>,
+    after: Option<(Timestamp, Uuid)>,
     limit: i64,
 ) -> Result<Vec<BookmarkRow>, RepoError> {
     let (after_time, after_id) = after.unzip();

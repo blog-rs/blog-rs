@@ -8,6 +8,20 @@ use uuid::Uuid;
 
 #[sqlx::test(migrations = "./migrations")]
 #[ignore = "requires PostgreSQL"]
+async fn publication_time_round_trips_with_microsecond_precision(
+    pool: PgPool,
+) -> anyhow::Result<()> {
+    let time: jiff_sqlx::Timestamp = serde_json::from_str(r#""2026-01-01T00:00:00.123456+08:00""#)?;
+    let stored: jiff_sqlx::Timestamp = sqlx::query_scalar("SELECT $1::timestamptz")
+        .bind(time)
+        .fetch_one(&pool)
+        .await?;
+    assert_eq!(serde_json::to_value(stored)?, "2025-12-31T16:00:00.123456Z");
+    Ok(())
+}
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "requires PostgreSQL"]
 async fn article_lists_search_literal_text_without_fetching_the_body(
     pool: PgPool,
 ) -> anyhow::Result<()> {

@@ -21,7 +21,11 @@ fn totp_code_matches(state: &AppState, factor: &factors::FactorRow, code: &str) 
         .as_deref()
         .and_then(|sealed| totp::open(&seal_key(state), sealed))
         .is_some_and(|secret| {
-            totp::accept(&secret, code, chrono::Utc::now().timestamp().max(0) as u64)
+            totp::accept(
+                &secret,
+                code,
+                jiff::Timestamp::now().as_second().max(0) as u64,
+            )
         })
 }
 

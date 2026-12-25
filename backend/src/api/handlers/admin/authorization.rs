@@ -5,7 +5,7 @@
 
 use crate::api::handlers;
 use crate::api::middleware::auth::CurrentUser;
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use uuid::Uuid;
 
 use crate::api::state::AppState;
@@ -33,7 +33,7 @@ pub enum AccessChange {
         /// 封禁原因。
         reason: Option<String>,
         /// 解封时间。
-        until: Option<DateTime<Utc>>,
+        until: Option<Timestamp>,
     },
     /// 解除封禁。
     Unban,

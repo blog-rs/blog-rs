@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
@@ -35,9 +35,9 @@ impl ArticleService {
         &self,
         actor: &Actor,
         id: Uuid,
-        publish_at: DateTime<Utc>,
+        publish_at: Timestamp,
     ) -> Result<(), ArticleError> {
-        if publish_at <= Utc::now() {
+        if publish_at.to_jiff() <= jiff::Timestamp::now() {
             return Err(ArticleError::Validation {
                 field: "publish_at",
                 message: "must be in the future".to_owned(),

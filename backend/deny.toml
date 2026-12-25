@@ -91,10 +91,7 @@ wildcards = "deny"
 #       { id = "RUSTSEC-2024-0001", reason = "该漏洞所在代码路径本项目不可达", expiry = "P30D" },
 #   ]
 # ⚠️ 忽略是例外而非常态：请务必写 reason，并在依赖升级后及时删除。
-ignore = [
-    { id = "RUSTSEC-2026-0543", reason = "chrono is required by sqlx/utoipa integration; unmaintained advisory, no vulnerability" },
-    { id = "RUSTSEC-2026-0555", reason = "chrono-tz is required for IANA timezone support; unmaintained advisory, no vulnerability" },
-]
+ignore = []
 
 # ---------------------------------------------------------------------------
 # [sources] 依赖来源检查

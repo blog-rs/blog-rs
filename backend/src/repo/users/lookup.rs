@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::{PgExecutor, PgPool, Row};
 use uuid::Uuid;
 
@@ -97,7 +97,7 @@ pub async fn find_by_id(db: impl PgExecutor<'_>, id: Uuid) -> Result<Option<User
 pub(crate) async fn list(
     db: &PgPool,
     limit: i64,
-    after: Option<(DateTime<Utc>, Uuid)>,
+    after: Option<(Timestamp, Uuid)>,
 ) -> Result<Vec<UserRow>, RepoError> {
     let rows = sqlx::query(
         r"

@@ -9,7 +9,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use chrono::Utc;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -73,7 +73,7 @@ async fn try_create_comment(
     }
     let article = resolve_article(&mut *tx, key)
         .await?
-        .filter(|row| row.is_publicly_visible(Utc::now()))
+        .filter(|row| row.is_publicly_visible(Timestamp::now()))
         .ok_or(AppError::NotFound)?;
     if !article.allow_comment {
         return Err(AppError::forbidden("comments are closed on this article"));

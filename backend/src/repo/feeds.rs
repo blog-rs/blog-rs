@@ -1,7 +1,7 @@
 //! Anonymous feed queries. Never include draft content, even for signed-in readers.
 
 use super::{RepoError, map_sqlx};
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::PgPool;
 
 #[derive(sqlx::FromRow)]
@@ -9,7 +9,7 @@ pub(crate) struct Item {
     pub slug: String,
     pub title: String,
     pub summary: Option<String>,
-    pub published: DateTime<Utc>,
+    pub published: Timestamp,
     pub category: Option<String>,
 }
 
@@ -34,7 +34,7 @@ pub(crate) async fn latest(db: &PgPool, locale: &str) -> Result<Vec<Item>, RepoE
 pub(crate) struct Entry {
     pub path: String,
     pub alternate: Option<String>,
-    pub updated: Option<DateTime<Utc>>,
+    pub updated: Option<Timestamp>,
     pub total: i64,
 }
 

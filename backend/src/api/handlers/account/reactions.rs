@@ -130,7 +130,7 @@ pub async fn my_bookmarks(
         Ok(mut rows) => {
             let next = next_cursor(&mut rows, limit, |row| {
                 Cursor {
-                    key: row.created_at.timestamp_micros(),
+                    key: row.created_at.to_jiff().as_microsecond(),
                     id: row.id,
                 }
                 .encode()

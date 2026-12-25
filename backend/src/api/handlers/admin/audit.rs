@@ -18,8 +18,8 @@ use serde_json::json;
         ("actor_id" = Option<Uuid>, Query, description = "Exact actor id"),
         ("action" = Option<String>, Query, description = "Exact action"),
         ("target_type" = Option<String>, Query, description = "Exact target type"),
-        ("from" = Option<DateTime<Utc>>, Query, description = "Inclusive lower bound"),
-        ("to" = Option<DateTime<Utc>>, Query, description = "Inclusive upper bound"),
+        ("from" = Option<Timestamp>, Query, description = "Inclusive lower bound"),
+        ("to" = Option<Timestamp>, Query, description = "Inclusive upper bound"),
         ("page_size" = Option<i64>, Query, description = "1–100, default and cap from site settings"),
         ("cursor" = Option<String>, Query, description = "Cursor from the previous page"),
         ("sort" = Option<String>, Query, description = "Supported order: created_at:desc")
@@ -45,7 +45,7 @@ pub async fn list_audit(
     match catalog::list_audit(state.db(), &filter, limit + 1, after).await {
         Ok(mut rows) => {
             let meta = finish_page(&mut rows, limit, |row| {
-                format!("{}:{}", row.created_at.timestamp_micros(), row.id)
+                format!("{}:{}", row.created_at.to_jiff().as_microsecond(), row.id)
             });
             let items: Vec<_> = rows
                 .into_iter()

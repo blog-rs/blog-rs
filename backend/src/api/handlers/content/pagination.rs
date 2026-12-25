@@ -2,7 +2,7 @@ use crate::api::state::AppState;
 use crate::error::{AppError, FieldError};
 use crate::repo::articles::Cursor;
 use crate::repo::catalog;
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -44,17 +44,17 @@ pub(super) fn cursor_of(raw: Option<&str>) -> Result<Option<Cursor>, AppError> {
 
 pub(in crate::api::handlers) fn time_cursor(
     raw: Option<&str>,
-) -> Result<Option<(DateTime<Utc>, Uuid)>, AppError> {
+) -> Result<Option<(Timestamp, Uuid)>, AppError> {
     cursor_of(raw)?
         .map(|cursor| {
-            DateTime::from_timestamp_micros(cursor.key)
-                .map(|time| (time, cursor.id))
-                .ok_or_else(invalid_cursor)
+            jiff::Timestamp::from_microsecond(cursor.key)
+                .map(|time| (time.into(), cursor.id))
+                .map_err(|_| invalid_cursor())
         })
         .transpose()
 }
 
-pub(super) fn page_cursor(raw: &str) -> Result<(bool, DateTime<Utc>, Uuid), AppError> {
+pub(super) fn page_cursor(raw: &str) -> Result<(bool, Timestamp, Uuid), AppError> {
     let (published, raw) = if let Some(raw) = raw.strip_prefix('p') {
         (true, raw)
     } else if let Some(raw) = raw.strip_prefix('d') {

@@ -92,7 +92,7 @@ async fn feed(state: &AppState, locale: &str, prefix: &str) -> Result<Response, 
             body,
             "<item><title>{}</title><link>{link}</link><guid>{link}</guid><pubDate>{}</pubDate><description>{}</description>",
             escape(&item.title),
-            item.published.to_rfc2822(),
+            item.published.to_jiff().strftime("%a, %d %b %Y %T +0000"),
             escape(item.summary.as_deref().unwrap_or_default())
         );
         if let Some(category) = item.category {
@@ -142,7 +142,7 @@ pub async fn sitemap(
         for row in rows {
             let _ = write!(body, "<url><loc>{base}{}</loc>", escape(&row.path));
             if let Some(at) = row.updated {
-                let _ = write!(body, "<lastmod>{}</lastmod>", at.to_rfc3339());
+                let _ = write!(body, "<lastmod>{}</lastmod>", at.to_jiff());
             }
             if let Some(path) = row.alternate {
                 let path = escape(&path);

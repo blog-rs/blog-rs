@@ -11,7 +11,7 @@ use crate::repo::catalog;
 use axum::extract::{Path, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashMap;
@@ -79,7 +79,7 @@ fn can_read_article_comments(
     article: &repo::articles::ArticleRow,
     user: Option<&CurrentUser>,
 ) -> bool {
-    article.is_publicly_visible(Utc::now())
+    article.is_publicly_visible(jiff::Timestamp::now())
         || user.is_some_and(|user| {
             user.principal
                 .can_view_non_public(Resource::Post, article.author_id)
@@ -179,10 +179,7 @@ pub async fn list_comments(
 }
 
 impl CommentListQuery {
-    async fn page(
-        &self,
-        state: &AppState,
-    ) -> Result<(Option<(DateTime<Utc>, Uuid)>, i64), AppError> {
+    async fn page(&self, state: &AppState) -> Result<(Option<(Timestamp, Uuid)>, i64), AppError> {
         let after = pagination::time_cursor(self.cursor.as_deref())?;
         let limit = pagination::page_size_of(state, self.page_size).await?;
         Ok((after, limit))

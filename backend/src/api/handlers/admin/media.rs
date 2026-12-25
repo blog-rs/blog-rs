@@ -54,7 +54,7 @@ pub async fn list_media(
     match catalog::list_media(state.db(), limit + 1, after).await {
         Ok(mut rows) => {
             let meta = finish_page(&mut rows, limit, |row| {
-                format!("{}:{}", row.created_at.timestamp_micros(), row.id)
+                format!("{}:{}", row.created_at.to_jiff().as_microsecond(), row.id)
             });
             let items: Vec<_> = rows.iter().map(present_media).collect();
             json::ok_with_meta(items, meta).into_response()

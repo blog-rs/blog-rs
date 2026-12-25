@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use serde_json::Value;
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
@@ -27,7 +27,7 @@ pub struct AuditRow {
     /// 请求 id。
     pub request_id: Option<String>,
     /// 时间。
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
 }
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -35,8 +35,8 @@ pub struct AuditFilter {
     pub actor_id: Option<Uuid>,
     pub action: Option<String>,
     pub target_type: Option<String>,
-    pub from: Option<DateTime<Utc>>,
-    pub to: Option<DateTime<Utc>>,
+    pub from: Option<Timestamp>,
+    pub to: Option<Timestamp>,
 }
 
 /// 审计列表。
@@ -47,7 +47,7 @@ pub async fn list_audit(
     pool: &PgPool,
     filter: &AuditFilter,
     limit: i64,
-    after: Option<(DateTime<Utc>, i64)>,
+    after: Option<(Timestamp, i64)>,
 ) -> Result<Vec<AuditRow>, RepoError> {
     let rows = sqlx::query(
         r"

@@ -9,8 +9,7 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, SecondsFormat, Utc};
-use chrono_tz::Tz;
+use jiff::{Timestamp, fmt::temporal::DateTimePrinter, tz::TimeZone};
 use serde_json::Value;
 
 use crate::api::state::AppState;
@@ -45,11 +44,18 @@ pub(crate) fn record_user_zone(zone: &str) {
     let _ = USER_ZONE.try_with(|slot| slot.replace(Some(zone.to_owned())));
 }
 
-pub(crate) fn validate(name: &str) -> bool {
-    name.parse::<Tz>().is_ok()
+fn named_zone(name: &str) -> Option<TimeZone> {
+    // Require an exact IANA identifier, including case, for both headers and profiles.
+    TimeZone::get(name)
+        .ok()
+        .filter(|zone| zone.iana_name() == Some(name))
 }
 
-fn requested_zone(headers: &HeaderMap) -> Result<Option<Tz>, AppError> {
+pub(crate) fn validate(name: &str) -> bool {
+    named_zone(name).is_some()
+}
+
+fn requested_zone(headers: &HeaderMap) -> Result<Option<TimeZone>, AppError> {
     let values = headers.get_all("x-timezone");
     let mut values = values.iter();
     let Some(value) = values.next() else {
@@ -57,7 +63,7 @@ fn requested_zone(headers: &HeaderMap) -> Result<Option<Tz>, AppError> {
     };
     if values.next().is_none()
         && let Ok(value) = value.to_str()
-        && let Ok(zone) = value.parse()
+        && let Some(zone) = named_zone(value)
     {
         return Ok(Some(zone));
     }
@@ -80,7 +86,7 @@ fn contains_timestamps(value: &Value) -> bool {
     }
 }
 
-fn localize(value: &mut Value, zone: Tz) {
+fn localize(value: &mut Value, zone: &TimeZone) {
     match value {
         Value::Array(values) => values.iter_mut().for_each(|value| localize(value, zone)),
         Value::Object(fields) => {
@@ -94,14 +100,13 @@ fn localize(value: &mut Value, zone: Tz) {
                 let local = match fields.get_mut(*name) {
                     Some(Value::Null) => Value::Null,
                     Some(Value::String(text)) => {
-                        let Ok(time) = DateTime::parse_from_rfc3339(text) else {
+                        let Ok(utc) = text.parse::<Timestamp>() else {
                             continue;
                         };
-                        let utc = time.with_timezone(&Utc);
-                        *text = utc.to_rfc3339_opts(SecondsFormat::AutoSi, true);
+                        *text = utc.to_string();
                         Value::String(
-                            utc.with_timezone(&zone)
-                                .to_rfc3339_opts(SecondsFormat::AutoSi, false),
+                            DateTimePrinter::new()
+                                .timestamp_with_offset_to_string(&utc, zone.to_offset(utc)),
                         )
                     }
                     _ => continue,
@@ -116,14 +121,17 @@ fn localize(value: &mut Value, zone: Tz) {
                 } else {
                     "timezone"
                 };
-                fields.insert(key.to_owned(), Value::String(zone.name().to_owned()));
+                fields.insert(
+                    key.to_owned(),
+                    Value::String(zone.iana_name().unwrap_or("UTC").to_owned()),
+                );
             }
         }
         _ => {}
     }
 }
 
-async fn user_zone(state: &AppState, cookie: Option<HeaderValue>) -> Option<Tz> {
+async fn user_zone(state: &AppState, cookie: Option<HeaderValue>) -> Option<TimeZone> {
     let cookie = cookie.as_ref()?.to_str().ok()?;
     let access = cookies::get_cookie(cookie, cookies::CookieKind::AccessToken.name())?;
     let claims = state.auth().verify_access_token(&access).ok()?;
@@ -133,7 +141,7 @@ async fn user_zone(state: &AppState, cookie: Option<HeaderValue>) -> Option<Tz> 
         .await
         .ok()??;
     (user.status == "active")
-        .then(|| user.timezone.parse().ok())
+        .then(|| named_zone(&user.timezone))
         .flatten()
 }
 
@@ -144,28 +152,29 @@ async fn user_zone(state: &AppState, cookie: Option<HeaderValue>) -> Option<Tz> 
 /// 因此不需要在 `PATCH /settings` 里显式失效。
 const DEFAULT_ZONE_TTL: Duration = Duration::from_secs(30);
 
-static DEFAULT_ZONE: Mutex<Option<(Instant, Option<Tz>)>> = Mutex::new(None);
+static DEFAULT_ZONE: Mutex<Option<(Instant, TimeZone)>> = Mutex::new(None);
 
-async fn default_zone(state: &AppState) -> Tz {
+async fn default_zone(state: &AppState) -> TimeZone {
     if let Ok(guard) = DEFAULT_ZONE.lock()
-        && let Some((cached_at, zone)) = *guard
+        && let Some((cached_at, zone)) = guard.as_ref()
         && cached_at.elapsed() < DEFAULT_ZONE_TTL
     {
-        return zone.unwrap_or(chrono_tz::UTC);
+        return zone.clone();
     }
 
     let zone = match catalog::default_timezone(state.db()).await {
-        Ok(Some(zone)) => zone.parse().ok(),
+        Ok(Some(zone)) => named_zone(&zone),
         Ok(None) => None,
         Err(error) => {
             tracing::warn!(%error, "site timezone could not be loaded");
-            return chrono_tz::UTC;
+            return TimeZone::UTC;
         }
-    };
-    if let Ok(mut guard) = DEFAULT_ZONE.lock() {
-        *guard = Some((Instant::now(), zone));
     }
-    zone.unwrap_or(chrono_tz::UTC)
+    .unwrap_or(TimeZone::UTC);
+    if let Ok(mut guard) = DEFAULT_ZONE.lock() {
+        *guard = Some((Instant::now(), zone.clone()));
+    }
+    zone
 }
 
 pub(crate) async fn render(
@@ -201,7 +210,7 @@ pub(crate) async fn render(
             .filter(|data| contains_timestamps(data))
         {
             let zone = render_zone(&state, requested, extracted, cookie).await;
-            localize(data, zone);
+            localize(data, &zone);
         }
         *response.body_mut() = Body::from(json::escape_json_for_html(&payload.to_string()));
         response.headers_mut().remove(header::CONTENT_LENGTH);
@@ -211,15 +220,15 @@ pub(crate) async fn render(
 
 async fn render_zone(
     state: &AppState,
-    requested: Option<Tz>,
+    requested: Option<TimeZone>,
     extracted: Option<String>,
     cookie: Option<HeaderValue>,
-) -> Tz {
+) -> TimeZone {
     if let Some(zone) = requested {
         return zone;
     }
     let profile = match extracted {
-        Some(profile) => profile.parse().ok(),
+        Some(profile) => named_zone(&profile),
         None => user_zone(state, cookie).await,
     };
     match profile {
@@ -242,7 +251,7 @@ mod tests {
             "updated_at": null,
             "after": {"created_at": "2026-01-01T11:22:00Z"}
         });
-        localize(&mut value, chrono_tz::Europe::Berlin);
+        localize(&mut value, &TimeZone::get("Europe/Berlin").unwrap());
         assert_eq!(value["created_at"], "2026-01-01T11:22:00Z");
         assert_eq!(value["created_at_local"], "2026-01-01T12:22:00+01:00");
         assert_eq!(value["published_at_local"], "2026-07-01T13:22:00+02:00");
@@ -253,13 +262,33 @@ mod tests {
     }
 
     #[test]
+    fn normalizes_offset_input_and_preserves_microseconds_in_utc() {
+        let mut value = json!({"created_at": "2026-01-01T00:00:00.123456+08:00"});
+        localize(&mut value, &named_zone("UTC").unwrap());
+        assert_eq!(value["created_at"], "2025-12-31T16:00:00.123456Z");
+        assert_eq!(
+            value["created_at_local"],
+            "2025-12-31T16:00:00.123456+00:00"
+        );
+        assert_eq!(value["timezone"], "UTC");
+    }
+
+    #[test]
+    fn requires_iana_identifiers() {
+        assert!(validate("Asia/Shanghai"));
+        assert!(!validate("asia/shanghai"));
+        assert!(!validate("+08:00"));
+        assert!(!validate("CST-8"));
+    }
+
+    #[test]
     fn rejects_unknown_and_repeated_timezone_headers() {
         let mut headers = HeaderMap::new();
         assert_eq!(requested_zone(&headers).unwrap(), None);
         headers.insert("x-timezone", HeaderValue::from_static("Asia/Shanghai"));
         assert_eq!(
             requested_zone(&headers).unwrap(),
-            Some(chrono_tz::Asia::Shanghai)
+            Some(TimeZone::get("Asia/Shanghai").unwrap())
         );
         headers.append("x-timezone", HeaderValue::from_static("UTC"));
         assert!(requested_zone(&headers).is_err());

@@ -600,7 +600,7 @@ async fn manual_publish_makes_future_article_visible_now(db: PgPool) {
         &user,
         Method::PUT,
         &format!("/api/v1/articles/{id}/status"),
-        json!({"status": "scheduled", "publish_at": chrono::Utc::now() + chrono::Duration::hours(1)}),
+        json!({"status": "scheduled", "publish_at": jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1)}),
     )
     .await;
     assert_eq!(status, StatusCode::OK);

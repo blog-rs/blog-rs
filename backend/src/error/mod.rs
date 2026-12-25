@@ -10,7 +10,7 @@ use axum::{
     http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 
 /// Problem Details 的媒体类型。
 pub const PROBLEM_JSON: &str = "application/problem+json";
@@ -118,7 +118,7 @@ pub enum AppError {
     #[error("account banned")]
     AccountBanned {
         /// 解封时间；`None` 表示永久封禁。
-        until: Option<DateTime<Utc>>,
+        until: Option<Timestamp>,
         /// 封禁原因。
         reason: Option<String>,
     },
@@ -267,7 +267,7 @@ impl AppError {
                 "This account must enrol a second factor before using the rest of the API",
             ),
             Self::AccountBanned { until, reason } => ProblemDetails {
-                banned_until: until.map(|value| value.to_rfc3339()),
+                banned_until: until.map(|value| value.to_jiff().to_string()),
                 ban_reason: reason.clone(),
                 ..ProblemDetails::new(
                     status,

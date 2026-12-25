@@ -3,7 +3,7 @@
 use crate::api::state::AppState;
 use crate::error::AppError;
 use authorization::field_error;
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -25,7 +25,7 @@ pub struct LimitQuery {
     resolved: Option<bool>,
 }
 
-type TimePage<Id> = (i64, Option<(DateTime<Utc>, Id)>);
+type TimePage<Id> = (i64, Option<(Timestamp, Id)>);
 
 impl LimitQuery {
     async fn page<Id: std::str::FromStr>(
@@ -46,7 +46,9 @@ impl LimitQuery {
             .map(|raw| {
                 let decode = || {
                     let (micros, id) = raw.split_once(':')?;
-                    let at = DateTime::from_timestamp_micros(micros.parse().ok()?)?;
+                    let at = jiff::Timestamp::from_microsecond(micros.parse().ok()?)
+                        .ok()?
+                        .into();
                     Some((at, id.parse().ok()?))
                 };
                 decode().ok_or_else(|| field_error("cursor", "invalid page cursor"))

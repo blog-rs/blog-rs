@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
@@ -109,7 +109,7 @@ pub async fn reject(conn: &mut PgConnection, id: Uuid) -> Result<(), RepoError> 
 pub async fn schedule(
     conn: &mut PgConnection,
     id: Uuid,
-    publish_at: DateTime<Utc>,
+    publish_at: Timestamp,
 ) -> Result<(), RepoError> {
     sqlx::query(
         r"
