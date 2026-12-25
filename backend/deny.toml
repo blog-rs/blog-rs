@@ -1,7 +1,7 @@
 # ============================================================================
 # cargo-deny 配置
 #
-# 谁在用：`.github/workflows/ci.yml` 的 `deny` job 执行 `cargo deny check`，
+# 谁在用：`.github/workflows/backend-ci.yml` 的 `deny` job 执行 `cargo deny check`，
 #        一次性跑四类检查：
 #   [licenses]   依赖许可证是否在允许清单内
 #   [bans]       是否出现重复版本 / 通配符版本等可疑依赖
@@ -80,8 +80,8 @@ wildcards = "deny"
 # [advisories] 漏洞检查（RustSec Advisory DB）
 # ---------------------------------------------------------------------------
 [advisories]
-# 漏洞检查默认即开启：数据库中标记为 vulnerability / unsound 的公告一律报错，
-# 本段留空（不忽略任何公告）就是最严格的状态。
+# CI 通过 scripts/vulnerability_gate.py 读取完整漏洞报告，LOW/MEDIUM 仅告警。
+# 其他级别、未评分的漏洞和其他检查错误仍会阻断。直接运行 cargo deny check 更严格。
 #
 # 如何临时忽略某个公告（确认真实不受影响 + 上游尚未发版时才用）：
 #   ignore = [

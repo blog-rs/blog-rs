@@ -105,8 +105,13 @@ jobs:
       # 若确认 taiki-e/install-action 的版本，可用它替换以显著提速。
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked
-      - name: Run cargo deny check
-        run: cargo deny check
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install CVSS parser
+        run: python3 -m pip install --require-hashes -r ../scripts/quality/requirements-security.txt
+      - name: Run cargo deny check with severity gate
+        run: python3 ../scripts/vulnerability_gate.py deny
 
   # ---------------------------------------------------------------- 依赖漏洞公告
   audit:
@@ -119,8 +124,13 @@ jobs:
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
       # cargo audit 需要联网拉取 RustSec advisory-db
-      - name: Run cargo audit
-        run: cargo audit
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install CVSS parser
+        run: python3 -m pip install --require-hashes -r ../scripts/quality/requirements-security.txt
+      - name: Run cargo audit with severity gate
+        run: python3 ../scripts/vulnerability_gate.py audit
 
   # ---------------------------------------------------------------- OpenAPI 文档一致性
   openapi:

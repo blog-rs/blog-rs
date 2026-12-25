@@ -180,26 +180,27 @@ generate_sboms() {
 }
 
 #######################################
-# Runs one Trivy scan and prints a failure label without aborting early.
+# Scans the full vulnerability inventory before applying the severity policy.
 # Globals:
 #   None
 # Arguments:
 #   Trivy cache directory, report output path prefix, and Trivy subcommand args.
 # Returns:
-#   Nonzero when Trivy reports findings or execution fails.
+#   Nonzero for blocking vulnerabilities, scanner or report errors.
 #######################################
-scan() {
+scan_vulnerabilities() {
   local cache="$1"
   local reports="$2"
   local path="$3"
   shift 3
 
-  if ! trivy --cache-dir "${cache}" "$@" --skip-version-check \
-    --skip-db-update --ignorefile '' --exit-code 1 --format json \
+  if ! trivy --cache-dir "${cache}" "$@" --scanners vuln --skip-version-check \
+    --skip-db-update --ignorefile '' --exit-code 0 --format json \
     --no-progress --output "${reports}/${path}.json"; then
     printf 'Failed: %s\n' "${path}" >&2
     return 1
   fi
+  python3 scripts/vulnerability_gate.py trivy "${reports}/${path}.json"
 }
 
 #######################################
@@ -220,10 +221,13 @@ audit_service() {
   local entrypoint
   local cis_jq pkg_jq
 
-  scan "${cache}" "${reports}" "${service}.image-vulnerabilities" \
-    image --image-src docker --scanners vuln "${image}" || status=1
-  scan "${cache}" "${reports}" "${service}.cis-docker" \
-    image --image-src docker --compliance docker-cis-1.6.0 \
+  scan_vulnerabilities "${cache}" "${reports}" "${service}.image-vulnerabilities" \
+    image --image-src docker "${image}" || status=1
+  # CIS also scans vulnerabilities. Do not fail twice on warning-only findings.
+  trivy --cache-dir "${cache}" image --image-src docker --compliance docker-cis-1.6.0 \
+    --ignore-policy scripts/cis_vulnerabilities.rego \
+    --skip-version-check --skip-db-update --ignorefile '' --exit-code 1 \
+    --format json --no-progress --output "${reports}/${service}.cis-docker.json" \
     --report all --include-non-failures "${image}" || status=1
 
   # 某些 Trivy 版本只在报告数据里标出 CIS 失败，须同时读取 JSON。
@@ -331,8 +335,8 @@ main() {
     "${backend_id}" "${frontend_id}" >"${reports}/images.txt"
 
   for inventory in frontend-node pingora-rust backend-rust; do
-    scan "${cache}" "${reports}" "${inventory}.vulnerabilities" \
-      sbom --scanners vuln "${reports}/${inventory}.cdx.json" || status=1
+    scan_vulnerabilities "${cache}" "${reports}" "${inventory}.vulnerabilities" \
+      sbom "${reports}/${inventory}.cdx.json" || status=1
   done
   audit_service backend "${backend_id}" "${reports}" "${cache}" || status=1
   audit_service frontend "${frontend_id}" "${reports}" "${cache}" || status=1

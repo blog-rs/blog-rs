@@ -30,6 +30,13 @@ jobs:
         run: |
           cmp LICENSE backend/LICENSE
           cmp LICENSE frontend/LICENSE
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Test vulnerability severity gate
+        run: |
+          python3 -m pip install --require-hashes -r scripts/quality/requirements-security.txt
+          python3 -m unittest discover -s scripts -p 'test_vulnerability_gate.py'
       - name: Check release versions
         if: github.ref_type == 'tag'
         run: |

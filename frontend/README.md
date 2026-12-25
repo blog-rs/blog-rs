@@ -342,7 +342,7 @@ docker compose up -d --no-build
 `artifacts/image-security/` 下保留 Node.js、后端 Rust 和 Pingora Rust 的
 CycloneDX SBOM、镜像 ID、漏洞数据库元数据及 JSON 扫描报告。脚本更新漏洞库后
 扫描三个清单和两个最终镜像，并执行 `docker-cis-1.6.0` 自动检查。
-漏洞、自动合规项或本地审计检查失败会阻止镜像获得交付标签。
+Trivy 对三个清单和两个镜像保留全部漏洞记录。LOW 和 MEDIUM 在 GitHub Actions 中逐条显示为警告，允许流水线继续和 PR 合并。HIGH、CRITICAL、未知等级、扫描失败或无效报告会阻断。后端的 `audit`、`deny` 必需检查按 RustSec 的 CVSS 基础评分执行相同策略。密钥泄漏、CIS 合规、许可证和文件系统检查仍按原规则执行。
 
 | CIS Docker | 验证证据 |
 |---|---|
