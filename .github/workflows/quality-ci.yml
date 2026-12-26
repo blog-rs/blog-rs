@@ -65,7 +65,7 @@ jobs:
         run: |
           yamllint --strict -c .yamllint.yaml \
             .github/workflows .yamllint.yaml compose.yaml \
-            backend/compose.yaml frontend/pnpm-workspace.yaml
+            backend/compose.yaml frontend/pnpm-workspace.yaml packaging/*.yaml
       - name: Check root JS script style (prettier and eslint)
         working-directory: frontend
         run: |

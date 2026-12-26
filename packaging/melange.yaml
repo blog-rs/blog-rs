@@ -1,0 +1,36 @@
+package:
+  name: blog-backend
+  version: 0.0.2_alpha
+  epoch: 0
+  description: Axum blog API
+  copyright:
+    - license: LicenseRef-MITNC-1.0
+
+environment:
+  contents:
+    repositories:
+      - https://packages.wolfi.dev/os
+    packages:
+      - wolfi-baselayout
+      - busybox
+
+pipeline:
+  - name: Package the static Axum binary
+    runs: |
+      dest="${{targets.destdir}}"
+      install -Dm755 backend/blog-backend "$dest/usr/local/bin/blog-backend"
+      install -Dm644 backend/LICENSE "$dest/usr/share/doc/blog-backend/LICENSE"
+
+subpackages:
+  - name: blog-frontend
+    description: Pingora gateway and Astro site
+    pipeline:
+      - name: Package the static gateway and the generated site
+        runs: |
+          dest="${{targets.subpkgdir}}"
+          install -Dm755 frontend/blog-gateway "$dest/usr/local/bin/blog-gateway"
+          install -Dm644 frontend/LICENSE "$dest/usr/share/doc/blog-frontend/LICENSE"
+          test -s frontend/dist/sitemap-index.xml
+          mkdir -p "$dest/var/www/blog"
+          cp -R frontend/dist/. "$dest/var/www/blog/"
+          chmod -R a+rX "$dest/var/www/blog"

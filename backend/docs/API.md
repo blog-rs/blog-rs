@@ -945,7 +945,7 @@ curl -b jar.txt -X POST http://127.0.0.1:4321/api/v1/articles \
 | ⑤ | Comments with moderation, likes and bookmarks | ✅ |
 | ⑥ | Media uploads (local, magic-byte validation, anti-hotlinking, sandbox CSP), 2FA, email, EOL checker | ✅ |
 | ⑦ | Security response headers, `X-Robots-Tag`, `exploit_guard`, `browser_guard`, cluster IP rate limiting | ✅ |
-| ⑧ | Distroless Dockerfile, Docker Compose, Helm chart, CI, `openapi.json` generated from the router | ✅ |
+| ⑧ | Melange / apko, Trivy, Docker Compose, Helm chart, CI, `openapi.json` generated from the router | ✅ |
 
 > All endpoints in this document are contracts agreed in DESIGN.md. As each stage lands, its endpoints appear in
 > `openapi.json` automatically because the document is generated from the same definitions that register the routes.

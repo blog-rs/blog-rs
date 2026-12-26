@@ -33,20 +33,23 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Test vulnerability severity gate
+      - name: Test vulnerability severity gate and image metadata
         run: |
           python3 -m pip install --require-hashes -r scripts/quality/requirements-security.txt
-          python3 -m unittest discover -s scripts -p 'test_vulnerability_gate.py'
+          python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Check release versions
-        if: github.ref_type == 'tag'
         run: |
           python3 - <<'PY'
           import json, os, pathlib, tomllib
-          version = os.environ["GITHUB_REF_NAME"]
+          version = json.loads(pathlib.Path("frontend/package.json").read_text())["version"]
+          if os.environ["GITHUB_REF_TYPE"] == "tag":
+              assert os.environ["GITHUB_REF_NAME"] == version
           for directory in ["backend", "frontend/gateway"]:
               manifest = pathlib.Path(directory, "Cargo.toml")
               assert tomllib.loads(manifest.read_text())["package"]["version"] == version
-          assert json.loads(pathlib.Path("frontend/package.json").read_text())["version"] == version
+          for directory in ["backend", "frontend"]:
+              api = json.loads(pathlib.Path(directory, "openapi.json").read_text())
+              assert api["info"]["version"] == version
           PY
       - name: Install Trivy on the runner
         run: |
@@ -64,6 +67,27 @@ jobs:
           echo "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6  $RUNNER_TEMP/bin/cosign" \
             | sha256sum --check
           chmod +x "$RUNNER_TEMP/bin/cosign"
+      - name: Install verified Melange and apko release binaries
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          install_chainguard_tool() {
+            local tool="$1" version="$2" checksum="$3"
+            local archive="${tool}_${version}_linux_amd64.tar.gz"
+            local repo="https://github.com/chainguard-dev/$tool"
+            for file in "$archive" "$archive.crt" "$archive.sig"; do
+              curl -fsSL --retry 3 "$repo/releases/download/v$version/$file" -o "$file"
+            done
+            echo "$checksum  $archive" | sha256sum --check -
+            cosign verify-blob --certificate "$archive.crt" --signature "$archive.sig" \
+              --certificate-identity "$repo/.github/workflows/release.yaml@refs/heads/main" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "$archive"
+            tar -xzf "$archive" --strip-components=1 -C bin "${archive%.tar.gz}/$tool"
+          }
+          install_chainguard_tool melange 0.67.0 \
+            a74cd2f28f8087698dcd58b007831656700e39e3f994e780dc4b19e9cabf9345
+          install_chainguard_tool apko 1.5.26 \
+            c5720c5914f6c671a6d5c22ffdad50774eb194cc59bb01a2f41e215cd9e76af1
       - name: Scan Dockerfiles and repository secrets with Trivy
         run: |
           trivy config --skip-version-check --exit-code 1 \
@@ -71,7 +95,7 @@ jobs:
           trivy config --skip-version-check --exit-code 1 \
             --severity HIGH,CRITICAL frontend/Dockerfile
           trivy fs --skip-version-check --scanners secret --exit-code 1 .
-      - name: Build images and scan with Trivy
+      - name: Package with Melange, build with apko and scan with Trivy
         run: ./scripts/build_images.sh
       - name: Collect per-image CycloneDX inventories
         run: |

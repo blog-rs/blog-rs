@@ -67,6 +67,11 @@ RUN CARGO_NET_OFFLINE=true \
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS}" \
     cargo build --release --locked --bin blog-backend
 
+# 只导出编译产物，供 Melange 签包。后续运行阶段仅供本地兼容构建。
+FROM scratch AS artifacts
+COPY --from=builder /src/target/release/blog-backend /blog-backend
+COPY LICENSE /LICENSE
+
 # ============================================================
 # 运行基座
 # ============================================================

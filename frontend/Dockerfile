@@ -44,6 +44,12 @@ COPY gateway/src/ ./src/
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     cargo build --release --locked --bin blog-gateway
 
+# 只导出编译产物，供 Melange 签包。后续运行阶段仅供本地兼容构建。
+FROM scratch AS artifacts
+COPY --from=builder /src/target/release/blog-gateway /blog-gateway
+COPY --from=static-files /src/dist/ /dist/
+COPY LICENSE /LICENSE
+
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
 LABEL org.opencontainers.image.licenses="LicenseRef-MITNC-1.0"

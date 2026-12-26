@@ -23,10 +23,13 @@
 
 ### 方式一：Docker Compose（非 Kubernetes 用户推荐）
 
+从 `0.0.2-alpha` 起，发布镜像由 Melange 签包、apko 组装，Trivy 扫描通过后才打标签。请先安装[镜像构建工具](frontend/README.md#docker-镜像)。下面使用示例数据构建，生产环境请按链接中的说明指定实际 API。
+
 ```bash
 cp .env.example .env
 # 按需编辑 .env 中的密码与对外站点地址（生产模式设 BLOG_ENV=prod、BLOG_DEV_MODE=false）
-docker compose up -d --build
+BLOG_DATA_SOURCE=fixtures BLOG_ENV=ci ./scripts/build_images.sh
+docker compose up -d --no-build
 
 # 首次启动后通过前端网关完成管理员初始化（后端无需开放端口）
 python3 scripts/compose_setup.py owner owner@example.org --url http://127.0.0.1:4321

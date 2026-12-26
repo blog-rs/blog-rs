@@ -3,7 +3,7 @@
   "info": {
     "title": "Personal Blog Backend API",
     "description": "Personal blog backend. Authentication uses HttpOnly cookies plus a double-submit CSRF token (see docs/API.md section 1.4). Errors follow RFC 9457 Problem Details. List endpoints document their own paging parameters.",
-    "version": "0.0.1-alpha"
+    "version": "0.0.2-alpha"
   },
   "paths": {
     "/api/v1/alerts": {
