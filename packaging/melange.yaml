@@ -1,6 +1,6 @@
 package:
   name: blog-backend
-  version: 0.0.2_alpha
+  version: 0.0.3_alpha
   epoch: 0
   description: Axum blog API
   copyright:
