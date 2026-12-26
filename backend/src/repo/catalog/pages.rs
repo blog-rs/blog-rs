@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
@@ -18,13 +18,13 @@ pub struct PageRow {
     /// `draft` 或 `published`。
     pub status: String,
     /// 发布时间。
-    pub published_at: Option<DateTime<Utc>>,
+    pub published_at: Option<Timestamp>,
     /// 作者。
     pub author_id: Uuid,
     /// 创建时间。
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
     /// 更新时间。
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: Timestamp,
 }
 
 fn page_row(row: &sqlx::postgres::PgRow) -> PageRow {
@@ -69,7 +69,7 @@ pub async fn list_pages(
     pool: &PgPool,
     include_drafts: bool,
     status: Option<&str>,
-    after: Option<(bool, DateTime<Utc>, Uuid)>,
+    after: Option<(bool, Timestamp, Uuid)>,
     limit: i64,
 ) -> Result<Vec<PageRow>, RepoError> {
     let rows = sqlx::query(

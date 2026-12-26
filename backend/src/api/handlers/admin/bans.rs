@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -14,7 +14,7 @@ use uuid::Uuid;
 #[derive(Debug, Deserialize)]
 pub struct BanBody {
     reason: Option<String>,
-    until: Option<DateTime<Utc>>,
+    until: Option<Timestamp>,
 }
 
 /// `PUT /api/v1/users/{id}/ban`
@@ -48,7 +48,10 @@ pub async fn set_ban(
         return authorization::field_error("reason", "must contain at most 500 characters")
             .into_response();
     }
-    if body.until.is_some_and(|until| until <= Utc::now()) {
+    if body
+        .until
+        .is_some_and(|until| until.to_jiff() <= jiff::Timestamp::now())
+    {
         return authorization::field_error("until", "must be in the future").into_response();
     }
     if let Err(error) = authorization::change_access(

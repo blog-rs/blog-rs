@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -23,7 +23,7 @@ pub struct ArticleStatusBody {
     /// Target lifecycle state: `published`, `archived`, `scheduled`, `approved`, or `rejected`.
     pub status: String,
     /// Required when `status` is `scheduled` (RFC 3339 with explicit offset).
-    pub publish_at: Option<DateTime<Utc>>,
+    pub publish_at: Option<Timestamp>,
 }
 
 /// `PUT /api/v1/articles/{id}/status`
@@ -116,4 +116,22 @@ async fn transition(
         }
     };
     Ok(json!({"status":status}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scheduled_publication_requires_an_explicit_offset() {
+        let body = |at: &str| {
+            serde_json::from_value::<ArticleStatusBody>(json!({
+                "status": "scheduled",
+                "publish_at": at,
+            }))
+        };
+        assert!(body("2026-01-01T00:00:00").is_err());
+        assert!(body("2026-01-01T00:00:00Z").is_ok());
+        assert!(body("2026-01-01T00:00:00+08:00").is_ok());
+    }
 }

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use uuid::Uuid;
 
 use super::ArticleRow;
@@ -43,9 +43,9 @@ impl Cursor {
 
     /// 由时间戳构造。
     #[must_use]
-    pub fn from_timestamp(at: DateTime<Utc>, id: Uuid) -> Self {
+    pub fn from_timestamp(at: Timestamp, id: Uuid) -> Self {
         Self {
-            key: at.timestamp_micros(),
+            key: at.to_jiff().as_microsecond(),
             id,
         }
     }

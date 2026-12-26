@@ -91,7 +91,7 @@ async fn verify_challenge(
                 totp::accept(
                     &secret,
                     &body.code,
-                    chrono::Utc::now().timestamp().max(0) as u64,
+                    jiff::Timestamp::now().as_second().max(0) as u64,
                 )
             }),
         "recovery_code" => {

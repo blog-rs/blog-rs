@@ -84,7 +84,7 @@ pub enum AuthError {
     #[error("account is banned")]
     AccountBanned {
         /// 解封时间；`None` 表示永久封禁。
-        until: Option<chrono::DateTime<chrono::Utc>>,
+        until: Option<jiff_sqlx::Timestamp>,
         /// 封禁原因。
         reason: Option<String>,
     },

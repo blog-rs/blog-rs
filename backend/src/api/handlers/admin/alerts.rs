@@ -41,7 +41,7 @@ pub async fn list_alerts(
     match catalog::list_alerts(state.db(), limit + 1, after, query.resolved).await {
         Ok(mut rows) => {
             let meta = finish_page(&mut rows, limit, |row| {
-                format!("{}:{}", row.created_at.timestamp_micros(), row.id)
+                format!("{}:{}", row.created_at.to_jiff().as_microsecond(), row.id)
             });
             let items: Vec<_> = rows
                 .into_iter()

@@ -1,4 +1,4 @@
-use chrono::Utc;
+use jiff::Timestamp;
 
 use super::{Actor, ArticleError, ArticleService};
 use crate::{
@@ -25,7 +25,7 @@ impl ArticleService {
             return Ok(None);
         };
 
-        let now = Utc::now();
+        let now = Timestamp::now();
         if article.is_publicly_visible(now) {
             return Ok(Some(article));
         }

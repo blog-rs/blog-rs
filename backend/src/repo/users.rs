@@ -14,7 +14,7 @@ pub use sessions::{
     bump_session_version, revoke_session_version, touch_last_login, update_password,
 };
 
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
@@ -29,9 +29,9 @@ pub struct Ban {
     /// 封禁原因。
     pub reason: Option<String>,
     /// 封禁开始时间。
-    pub banned_at: DateTime<Utc>,
+    pub banned_at: Timestamp,
     /// 解封时间；`None` 表示永久封禁。
-    pub banned_until: Option<DateTime<Utc>>,
+    pub banned_until: Option<Timestamp>,
 }
 
 /// 用户的持久化形态。
@@ -67,11 +67,11 @@ pub struct UserRow {
     /// IANA 时区名。
     pub timezone: String,
     /// 邮箱验证时间。
-    pub email_verified_at: Option<DateTime<Utc>>,
+    pub email_verified_at: Option<Timestamp>,
     /// 最近登录时间。
-    pub last_login_at: Option<DateTime<Utc>>,
+    pub last_login_at: Option<Timestamp>,
     /// 创建时间。
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
 }
 
 fn row_to_user(row: &sqlx::postgres::PgRow) -> UserRow {

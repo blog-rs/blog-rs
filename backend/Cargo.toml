@@ -40,7 +40,6 @@ sqlx = { version = "0.9", default-features = false, features = [
     "tls-rustls-ring",
     "postgres",
     "uuid",
-    "chrono",
     "json",
     "migrate",
     # `macros` 提供 `sqlx::migrate!`；本项目**不**使用 `query!` 编译期宏
@@ -53,7 +52,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
 # --- OpenAPI 3.1 文档（由真实路由生成，见 DESIGN §11 与 docs/API.md） ---
-utoipa = { version = "6.0", features = ["macros", "chrono", "uuid"] }
+utoipa = { version = "6.0", features = ["macros", "jiff_0_2", "uuid"] }
 utoipa-axum = "0.3"
 # --- 可观测性 ---
 tracing = "0.1"
@@ -89,12 +88,13 @@ subtle = "2.6"
 
 # --- 基础类型 ---
 uuid = { version = "1.28", features = ["v7", "v4", "serde"] }
-chrono = { version = "0.4", features = ["serde", "clock"] }
+# Bundle IANA data so slim images do not depend on host zoneinfo.
+jiff = { version = "1.1", default-features = false, features = ["std", "serde", "tzdb-bundle-always"] }
+jiff-sqlx = { version = "1", features = ["postgres", "serde"] }
 thiserror = "2.0"
 anyhow = "1.0"
 dotenvy = "0.15"
 ipnet = { version = "2", features = ["serde"] }
-chrono-tz = "0.10.4"
 
 [profile.release]
 lto = "thin"

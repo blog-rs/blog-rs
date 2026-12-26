@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
@@ -15,7 +15,7 @@ pub async fn insert_role(
     description: &str,
     created_by: Uuid,
     permissions: &[(String, String)],
-) -> Result<(Uuid, DateTime<Utc>), RepoError> {
+) -> Result<(Uuid, Timestamp), RepoError> {
     let (id, created_at) = sqlx::query_as(
         r"
         INSERT INTO roles (key, name, description, created_by)
@@ -53,7 +53,7 @@ pub struct RoleGrant {
     /// 角色 id。
     pub role_id: Uuid,
     /// 过期时间。
-    pub expires_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<Timestamp>,
 }
 
 /// 某用户的角色。

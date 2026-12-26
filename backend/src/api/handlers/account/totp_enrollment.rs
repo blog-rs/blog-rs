@@ -82,7 +82,7 @@ pub async fn enable_totp(
     if !totp::accept(
         &secret,
         &body.code,
-        chrono::Utc::now().timestamp().max(0) as u64,
+        jiff::Timestamp::now().as_second().max(0) as u64,
     ) {
         return AppError::Unauthorized("Invalid authentication code".to_owned()).into_response();
     }

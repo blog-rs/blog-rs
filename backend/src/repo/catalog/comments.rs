@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
@@ -22,7 +22,7 @@ pub struct CommentRow {
     /// 数据库状态。
     pub status: String,
     /// 创建时间。
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
 }
 
 fn comment_row(row: &sqlx::postgres::PgRow) -> CommentRow {
@@ -47,7 +47,7 @@ pub async fn list_comments(
     article_id: Uuid,
     include_non_visible: bool,
     viewer: Option<Uuid>,
-    after: Option<(DateTime<Utc>, Uuid)>,
+    after: Option<(Timestamp, Uuid)>,
     limit: i64,
 ) -> Result<Vec<CommentRow>, RepoError> {
     let rows = sqlx::query(
@@ -84,7 +84,7 @@ pub async fn list_comments(
 /// 数据库错误。
 pub async fn list_pending_comments(
     pool: &PgPool,
-    after: Option<(DateTime<Utc>, Uuid)>,
+    after: Option<(Timestamp, Uuid)>,
     limit: i64,
 ) -> Result<Vec<CommentRow>, RepoError> {
     let rows = sqlx::query(

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
@@ -24,7 +24,7 @@ pub struct MediaRow {
     /// 高。
     pub height: i32,
     /// 创建时间。
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
 }
 
 fn media_row(row: &sqlx::postgres::PgRow) -> MediaRow {
@@ -48,7 +48,7 @@ fn media_row(row: &sqlx::postgres::PgRow) -> MediaRow {
 pub async fn list_media(
     pool: &PgPool,
     limit: i64,
-    after: Option<(DateTime<Utc>, Uuid)>,
+    after: Option<(Timestamp, Uuid)>,
 ) -> Result<Vec<MediaRow>, RepoError> {
     let rows = sqlx::query(
         r"

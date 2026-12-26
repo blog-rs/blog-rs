@@ -3,13 +3,13 @@
 use std::{future::Future, time::Duration};
 
 use axum::body::Body;
-use chrono::{DateTime, NaiveDate, Utc};
 use http_body_util::{BodyExt, Limited};
 use hyper_rustls::{HttpsConnector, HttpsConnectorBuilder};
 use hyper_util::{
     client::legacy::{Client, connect::HttpConnector},
     rt::TokioExecutor,
 };
+use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
@@ -48,19 +48,19 @@ impl Product {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(untagged)]
 enum LifecycleDate {
-    Date(NaiveDate),
+    Date(Date),
     Known(bool),
 }
 
 impl LifecycleDate {
-    fn date(&self) -> Option<NaiveDate> {
+    fn date(&self) -> Option<Date> {
         match self {
             Self::Date(date) => Some(*date),
             Self::Known(_) => None,
         }
     }
 
-    fn passed(&self, today: NaiveDate) -> bool {
+    fn passed(&self, today: Date) -> bool {
         match self {
             Self::Date(date) => today > *date,
             Self::Known(passed) => *passed,
@@ -78,15 +78,13 @@ struct Cycle {
 
 #[derive(Deserialize, Serialize)]
 struct CachedCycles {
-    fetched_at: DateTime<Utc>,
+    fetched_at: Timestamp,
     cycles: Vec<Cycle>,
 }
 
 impl CachedCycles {
-    fn current(&self, now: DateTime<Utc>) -> bool {
-        now.signed_duration_since(self.fetched_at)
-            .to_std()
-            .is_ok_and(|age| age < CACHE_TTL)
+    fn current(&self, now: Timestamp) -> bool {
+        Duration::try_from(now.duration_since(self.fetched_at)).is_ok_and(|age| age < CACHE_TTL)
     }
 }
 
@@ -146,7 +144,7 @@ fn find_cycle<'a>(cycles: &'a [Cycle], version: &str) -> Option<&'a Cycle> {
         .or_else(|| cycles.iter().find(|cycle| cycle.cycle == major))
 }
 
-fn classify(cycle: Option<&Cycle>, today: NaiveDate, alert_days: u32) -> Verdict {
+fn classify(cycle: Option<&Cycle>, today: Date, alert_days: u32) -> Verdict {
     let Some(cycle) = cycle else {
         return Verdict::Unknown;
     };
@@ -157,7 +155,7 @@ fn classify(cycle: Option<&Cycle>, today: NaiveDate, alert_days: u32) -> Verdict
         Verdict::Ended
     } else if eol
         .date()
-        .is_some_and(|date| (date - today).num_days() <= i64::from(alert_days))
+        .is_some_and(|date| i64::from((date - today).get_days()) <= i64::from(alert_days))
     {
         Verdict::Approaching
     } else if cycle
@@ -300,7 +298,7 @@ impl EolChecker {
         safe_mode: bool,
     ) -> bool {
         let strict = product.strict(&self.config, safe_mode);
-        let now = Utc::now();
+        let now = Timestamp::now();
         let version = version.as_deref();
         let (cycles, source) = match version {
             None => (None, "version probe"),
@@ -309,10 +307,11 @@ impl EolChecker {
         let cycle = version
             .zip(cycles.as_deref())
             .and_then(|(version, cycles)| find_cycle(cycles, version));
+        let today = TimeZone::UTC.to_datetime(now).date();
         let verdict = if version.is_some() && cycles.is_none() {
             Verdict::Unavailable
         } else {
-            classify(cycle, now.date_naive(), self.config.alert_days_before)
+            classify(cycle, today, self.config.alert_days_before)
         };
         let refuses_startup = verdict.refuses_startup(strict);
         let product = product.name();
@@ -323,7 +322,7 @@ impl EolChecker {
             .and_then(|c| c.support.as_ref())
             .and_then(LifecycleDate::date);
         let version = version.unwrap_or("unknown");
-        let days_remaining = eol.map(|end| (end - now.date_naive()).num_days());
+        let days_remaining = eol.map(|end| (end - today).get_days());
         let details = serde_json::json!({
             "product": product,
             "server_version": version,
@@ -360,7 +359,7 @@ async fn lifecycle_data(
     kv: &dyn KvStore,
     product: Product,
     strict: bool,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> (Option<Vec<Cycle>>, &'static str) {
     let key = format!("eol:cache:{}", product.name());
     let path = config.cache_dir.join(format!("{}.json", product.name()));
@@ -370,7 +369,7 @@ async fn lifecycle_data(
     match source.fetch(product).await {
         Ok(cycles) => {
             let cache = CachedCycles {
-                fetched_at: Utc::now(),
+                fetched_at: Timestamp::now(),
                 cycles,
             };
             persist_cache(kv, &key, &path, product, &cache).await;

@@ -32,7 +32,7 @@ fn test_cycles() -> Vec<Cycle> {
 
 #[test]
 fn strict_startup_policy_uses_the_matched_dependency_cycle() {
-    let today = NaiveDate::from_ymd_opt(2026, 11, 29).unwrap();
+    let today = Date::new(2026, 11, 29).unwrap();
     let cycles = test_cycles();
     let classify_version = |version| classify(find_cycle(&cycles, version), today, 30);
     assert_eq!(classify_version("9.2.1"), Verdict::Supported);
@@ -48,7 +48,7 @@ fn strict_startup_policy_uses_the_matched_dependency_cycle() {
     assert_eq!(
         classify(
             find_cycle(&cycles, "9.2.0"),
-            NaiveDate::from_ymd_opt(2028, 6, 1).unwrap(),
+            Date::new(2028, 6, 1).unwrap(),
             30
         ),
         Verdict::Approaching
@@ -57,9 +57,9 @@ fn strict_startup_policy_uses_the_matched_dependency_cycle() {
 
 #[tokio::test]
 async fn missing_valkey_cache_forces_live_fetch_even_with_fresh_disk_copy() {
-    let now = Utc::now();
+    let now = Timestamp::now();
     // 回源会以“当前时刻”重写磁盘副本；评估时间略晚于写入，避免负年龄被拒。
-    let eval_now = now + chrono::Duration::seconds(1);
+    let eval_now = now + jiff::SignedDuration::from_secs(1);
     let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
     let serialized = serde_json::to_string(&CachedCycles {
         fetched_at: now,
@@ -123,7 +123,7 @@ async fn missing_valkey_cache_forces_live_fetch_even_with_fresh_disk_copy() {
 #[tokio::test]
 async fn unavailable_strict_api_only_accepts_fresh_cache_with_opt_in() {
     let kv = MemoryKv::new();
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut config = EolConfig {
         allow_stale_cache: false,
         cache_dir: std::env::temp_dir().join(uuid::Uuid::new_v4().to_string()),
@@ -155,7 +155,7 @@ async fn unavailable_strict_api_only_accepts_fresh_cache_with_opt_in() {
             .1,
         "cache"
     );
-    let expired = now + chrono::Duration::days(1);
+    let expired = now + jiff::SignedDuration::from_hours(24);
     assert!(
         lifecycle_data(&OfflineSource, &config, &kv, Product::Valkey, true, expired)
             .await

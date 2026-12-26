@@ -9,7 +9,7 @@
 //!
 //! 上层的 Valkey `SET NX` 只是减少无谓竞争的加速手段，不是正确性依赖。
 
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
@@ -21,7 +21,7 @@ pub struct BootstrapStatus {
     /// 是否已完成初始化。
     pub setup_completed: bool,
     /// 完成时间。
-    pub completed_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<Timestamp>,
 }
 
 /// 读取初始化状态。

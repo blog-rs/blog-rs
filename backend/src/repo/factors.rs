@@ -1,6 +1,6 @@
 //! 两步验证与邮箱验证时间。
 
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
@@ -13,7 +13,7 @@ pub struct FactorRow {
     /// 加密后的密钥。
     pub totp_secret_enc: Option<String>,
     /// 确认时间。未确认则登录不算已启用。
-    pub totp_confirmed_at: Option<DateTime<Utc>>,
+    pub totp_confirmed_at: Option<Timestamp>,
     /// 是否允许邮箱验证码。
     pub email_enabled: bool,
 }

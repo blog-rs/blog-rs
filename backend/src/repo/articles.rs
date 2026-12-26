@@ -31,7 +31,7 @@ pub use publication::{
 };
 pub use slugs::{change_slug, lookup_slug_history};
 
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::Row;
 use uuid::Uuid;
 
@@ -59,9 +59,9 @@ pub struct ArticleRow {
     /// 状态：`draft` / `scheduled` / `published` / `archived`。
     pub status: String,
     /// 首次发布时间。
-    pub published_at: Option<DateTime<Utc>>,
+    pub published_at: Option<Timestamp>,
     /// 定时发布时间。
-    pub publish_at: Option<DateTime<Utc>>,
+    pub publish_at: Option<Timestamp>,
     /// 浏览量。
     pub view_count: i64,
     /// 是否允许评论。
@@ -69,9 +69,9 @@ pub struct ArticleRow {
     /// 评论审批三态：`inherit` / `on` / `off`。
     pub require_comment_approval: String,
     /// 创建时间。
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
     /// 更新时间。
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: Timestamp,
 }
 
 impl ArticleRow {
@@ -80,10 +80,10 @@ impl ArticleRow {
     /// 只有已发布**且发布时间已到**的文章可见。`scheduled` 且 `publish_at <= now()`
     /// 也算可见——调度器可能有几十秒延迟，不能因为调度没跑就让文章"消失"。
     #[must_use]
-    pub fn is_publicly_visible(&self, now: DateTime<Utc>) -> bool {
+    pub fn is_publicly_visible(&self, now: jiff::Timestamp) -> bool {
         match self.status.as_str() {
-            "published" => self.published_at.is_some_and(|at| at <= now),
-            "scheduled" => self.publish_at.is_some_and(|at| at <= now),
+            "published" => self.published_at.is_some_and(|at| at.to_jiff() <= now),
+            "scheduled" => self.publish_at.is_some_and(|at| at.to_jiff() <= now),
             _ => false,
         }
     }

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
@@ -23,9 +23,9 @@ pub struct CategoryRow {
     /// 已发布文章数。
     pub article_count: i64,
     /// 创建时间。
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
     /// 更新时间。
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: Timestamp,
 }
 
 fn category_row(row: &sqlx::postgres::PgRow) -> CategoryRow {

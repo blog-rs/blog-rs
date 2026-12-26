@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
@@ -12,7 +12,7 @@ pub async fn set_ban(
     conn: &mut PgConnection,
     user_id: Uuid,
     reason: Option<&str>,
-    until: Option<DateTime<Utc>>,
+    until: Option<Timestamp>,
     actor_id: Uuid,
 ) -> Result<(), RepoError> {
     sqlx::query(

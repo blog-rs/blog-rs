@@ -2,7 +2,7 @@
 
 use super::{CACHE_TTL, CachedCycles, Cycle, Product};
 use crate::kv::KvStore;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 pub(super) async fn persist_cache(
     kv: &dyn KvStore,
@@ -31,7 +31,7 @@ pub(super) async fn read_cache(
     kv: &dyn KvStore,
     key: &str,
     path: &std::path::Path,
-    now: DateTime<Utc>,
+    now: Timestamp,
     use_disk: bool,
 ) -> Option<Vec<Cycle>> {
     let decode = |value: &str| {

@@ -146,11 +146,11 @@ pub struct UserData {
     /// **but hiding a control is not authorisation** — the server re-checks everything.
     pub permissions: PermissionMatrix,
     /// Email verification timestamp.
-    pub email_verified_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub email_verified_at: Option<jiff_sqlx::Timestamp>,
     /// Last successful login timestamp.
-    pub last_login_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub last_login_at: Option<jiff_sqlx::Timestamp>,
     /// Creation timestamp.
-    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub created_at: jiff_sqlx::Timestamp,
     /// Second-factor enrolment. Absent on older responses.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub two_factor: Option<TwoFactorState>,

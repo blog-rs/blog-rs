@@ -1,4 +1,4 @@
-use chrono::DateTime;
+use jiff::Timestamp;
 use sqlx::PgPool;
 
 use super::{ArticlePage, ArticleRow, ArticleSort, Cursor, ListFilter, row_to_article};
@@ -32,7 +32,11 @@ pub async fn list(
     let limit = page_size + 1;
 
     let pattern = filter.query.as_deref().map(substring_pattern);
-    let after = cursor.and_then(|c| DateTime::from_timestamp_micros(c.key));
+    let after = cursor.and_then(|c| {
+        Timestamp::from_microsecond(c.key)
+            .ok()
+            .map(jiff_sqlx::Timestamp::from)
+    });
     let rows = match sort {
         ArticleSort::PublishedAtDesc => {
             sqlx::query(
@@ -182,9 +186,10 @@ pub async fn list(
                 ArticleSort::PublishedAtDesc => last
                     .published_at
                     .unwrap_or(last.created_at)
-                    .timestamp_micros(),
-                ArticleSort::CreatedAtDesc => last.created_at.timestamp_micros(),
-                ArticleSort::UpdatedAtDesc => last.updated_at.timestamp_micros(),
+                    .to_jiff()
+                    .as_microsecond(),
+                ArticleSort::CreatedAtDesc => last.created_at.to_jiff().as_microsecond(),
+                ArticleSort::UpdatedAtDesc => last.updated_at.to_jiff().as_microsecond(),
                 ArticleSort::ViewCountDesc => last.view_count,
             };
             Cursor { key, id: last.id }.encode()

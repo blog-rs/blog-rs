@@ -139,7 +139,7 @@ mod tests {
     use super::*;
     use crate::perm::Principal;
     use crate::repo::articles::Cursor;
-    use chrono::DateTime;
+    use jiff::Timestamp;
 
     #[test]
     fn derived_slugs_are_valid_for_non_latin_and_truncated_titles() {
@@ -154,7 +154,9 @@ mod tests {
     #[test]
     fn timestamp_cursor_rejects_blank_cursor_and_retains_precision() {
         assert!(time_cursor(Some("")).is_err());
-        let time = DateTime::from_timestamp_micros(1_700_000_000_123_456).unwrap();
+        let time = Timestamp::from_microsecond(1_700_000_000_123_456)
+            .unwrap()
+            .into();
         let id = Uuid::new_v4();
         let token = Cursor::from_timestamp(time, id).encode();
         assert_eq!(time_cursor(Some(&token)).unwrap(), Some((time, id)));
