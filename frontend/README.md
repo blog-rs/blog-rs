@@ -326,38 +326,38 @@ LCP、CLS、INP 在真实部署环境测量。
 
 ### Docker 镜像
 
-从仓库根目录执行。需要 Docker BuildKit、[Melange](https://github.com/chainguard-dev/melange)、
-[apko](https://github.com/chainguard-dev/apko)、Trivy、`jq`、Python 3.9+、`sha256sum` 和 OpenSSL 3+。
-CI 固定 Melange 0.67.0、apko 1.5.26 和 Trivy 0.77.0，发布 Linux AMD64 镜像。
-本地按 Docker 主机架构构建 AMD64 或 ARM64。已有同名镜像时，可通过 `BLOG_IMAGE_TAG` 指定其他标签。
+在仓库根目录运行 `scripts/build_images.sh`。两种模式共用 Bash、Trivy、`jq`、Python 3.9+、`sha256sum` 和 OpenSSL 3+。脚本读取进程环境变量，不自动加载 Compose 的 `.env`。使用 `--builder` 或 `BLOG_IMAGE_BUILDER` 选择模式，命令行优先。缺少依赖时构建会失败，不自动切换。
 
-1. 两个 Dockerfile 的 `artifacts` 阶段导出静态 musl 二进制、许可证和 Astro 的 `dist/`。Dockerfile 的运行阶段只用于本地兼容构建。
-2. [Melange 配方](../packaging/melange.yaml)将上述文件打成两个 APK，使用临时密钥签署包和索引。APK 版本 `0.0.2_alpha-r0` 对应应用版本 `0.0.2-alpha`。
-3. [后端](../packaging/backend.apko.yaml)和[前端](../packaging/frontend.apko.yaml)分别安装自己的 APK、Wolfi 基础文件、CA 证书和时区数据。每张镜像只含一层，apko 输出 SPDX 清单。导入 Docker 前补充健康检查和端口元数据，保持该层字节不变。
-4. Trivy 扫描导入后的无标签镜像。所有检查通过后才生成 `blog-backend:local` 和 `blog-frontend:local`。使用 `--no-build` 启动，避免 Compose 通过兼容 Dockerfile 重新构建。
-
-本地验证使用 fixtures。脚本只读取进程环境变量，Compose 的 `.env` 配置不会自动传给构建脚本。
+| 选项 | 额外依赖 | 通过检查后的输出 |
+|---|---|---|
+| `apko`（默认） | Linux AMD64 或 ARM64、Git、tar、Bubblewrap、[Melange](https://github.com/chainguard-dev/melange)、[apko](https://github.com/chainguard-dev/apko) | `artifacts/images/blog-backend.tar` 和 `blog-frontend.tar` |
+| `docker` | Docker BuildKit、Buildx、Cosign | 本地镜像 `blog-backend:local` 和 `blog-frontend:local` |
 
 ```bash
+# 二选一。生产发布和普通 CI 默认执行第一条。
 BLOG_DATA_SOURCE=fixtures BLOG_ENV=ci ./scripts/build_images.sh
-docker compose up -d --no-build
+BLOG_DATA_SOURCE=fixtures BLOG_ENV=ci ./scripts/build_images.sh --builder docker
 ```
+
+默认模式使用 Linux 用户命名空间。请在支持非特权 Bubblewrap 的 Linux 主机或虚拟机中运行，macOS 用户也可以选择 Docker 模式。[Melange 配方](../packaging/melange.yaml)直接在 Alpine 构建环境中编译 Rust 和 Astro，用临时密钥签署两个 APK 和索引。`0.0.2_alpha-r0` 对应应用版本 `0.0.2-alpha`。[后端](../packaging/backend.apko.yaml)和[前端](../packaging/frontend.apko.yaml)各自安装应用、证书、时区数据和 Wolfi 基础包。Trivy 直接扫描 OCI 归档。构建、扫描、ORAS 发布均不需要 Docker 客户端、守护进程或套接字。
+
+CI 固定 Melange 0.67.0、apko 1.5.26、Trivy 0.77.0。手动运行 Image security 时可选 Docker，手动运行不会发布。用 `BLOG_IMAGE_TAG` 自定义标签，默认 `local`。用 `BLOG_IMAGE_OUTPUT` 调整归档输出目录。若选用 Compose 部署，按[快速部署](../README.md#快速部署)导入或使用本地镜像，然后执行 `docker compose up -d --no-build`。
 
 生产构建使用 `BLOG_DATA_SOURCE=api BLOG_ENV=prod`（默认值），并传入
 `BLOG_SITE_URL` 和从构建容器可访问的 `BLOG_API_ORIGIN`，后者默认取站点地址。
 
-`scripts/build_images.sh` 在 Docker 构建完成后运行宿主机上的 Trivy。每次构建在
+两种模式都在构建完成后运行宿主机上的 Trivy。每次构建在
 `artifacts/image-security/` 下保留 Node.js、后端 Rust 和 Pingora Rust 的
-CycloneDX SBOM、镜像 ID、漏洞数据库元数据及 JSON 扫描报告。另存 apko 的 SPDX 清单、APK 摘要和临时签包公钥。脚本更新漏洞库后
+CycloneDX SBOM、镜像 ID、漏洞数据库元数据及 JSON 扫描报告。默认模式另存 apko 的 SPDX 清单、APK 摘要和临时签包公钥。脚本更新漏洞库后
 扫描三个清单和两个最终镜像，并执行 `docker-cis-1.6.0` 自动检查。
 Trivy 对三个清单和两个镜像保留全部漏洞记录。LOW 和 MEDIUM 在 GitHub Actions 中逐条显示为警告，允许流水线继续和 PR 合并。HIGH、CRITICAL、未知等级、扫描失败或无效报告会阻断。后端的 `audit`、`deny` 必需检查按 RustSec 的 CVSS 基础评分执行相同策略。密钥泄漏、CIS 合规、许可证和文件系统检查仍按原规则执行。
 
 | CIS Docker | 验证证据 |
 |---|---|
-| 4.2 可信基础镜像 | 核对 Node.js 和 Rust 的注册表摘要及 Wolfi 公钥指纹。导入后核对完整镜像层与 apko 的 diff ID。 |
-| 4.3 最小化运行环境 | 逐项比对 Trivy 识别的 Wolfi 包名和版本与 apko 配方。文件系统审计同时检查运行入口和构建工具。 |
-| 4.5 内容信任 | CI 核验 Melange 和 apko 的 SHA-256 与 Cosign 发布签名。apko 使用 Wolfi 公钥及本次构建的公钥验证仓库。 |
-| 4.8 移除 setuid/setgid | 检查 `docker export` 中所有最终文件系统条目的权限位。 |
+| 4.2 可信基础镜像 | 默认核对 Wolfi 公钥指纹和 apko 层的 diff ID。Docker 模式核对 Node.js、Rust、Distroless 摘要和运行基座层。 |
+| 4.3 最小化运行环境 | 核对 Trivy 识别的 Wolfi 包名和版本，或 Distroless 的 Debian 包清单。文件系统审计同时检查运行入口和构建工具。 |
+| 4.5 内容信任 | CI 核验 Melange 和 apko 的 SHA-256 与 Cosign 发布签名。apko 使用 Wolfi 公钥及本次构建的公钥验证仓库。Docker 模式使用 Cosign 验证 Distroless 发布者。 |
+| 4.8 移除 setuid/setgid | 检查 OCI 单层归档或 `docker export` 中所有最终文件系统条目的权限位。 |
 | 4.11 已验证的依赖包 | pnpm 引导包校验 SHA-512，应用依赖使用冻结的 pnpm 和 Cargo 锁文件。Alpine 构建依赖使用 APK 的仓库签名验证。 |
 | 4.12 工件签名验证 | 主机签名并复验镜像 ID、SBOM 与扫描报告的 SHA-256 清单。报告附临时审计公钥，注册表发布需使用发布身份签名。 |
 

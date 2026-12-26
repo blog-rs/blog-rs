@@ -59,8 +59,8 @@ jobs:
           pyink --check --diff --config pyproject.toml scripts
       - name: Check Shell Google Style (shellcheck and shfmt)
         run: |
-          shellcheck -S style scripts/build_images.sh
-          shfmt -i 2 -bn -ci -d scripts/build_images.sh
+          shellcheck -S style scripts/*images.sh
+          shfmt -i 2 -bn -ci -d scripts/*images.sh
       - name: Check YAML style (yamllint)
         run: |
           yamllint --strict -c .yamllint.yaml \

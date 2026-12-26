@@ -1,7 +1,7 @@
 # ============================================================================
 # 个人博客 —— Docker Compose 编排（backend/ 目录入口）
 #
-# 发布镜像请按根目录 README 运行 scripts/build_images.sh，然后使用 docker compose up -d --no-build。
+# 按根目录 README 导入 OCI 归档或使用 --builder docker，再执行 docker compose up -d --no-build。
 # 本文件同样遵循「仅前端网关对外开放端口、后端/数据库/缓存全内网隔离」原则：
 #   - app（后端）、postgres、valkey 默认仅挂载于 internal 隔离网络，不映射宿主机端口，
 #     也不绑定独立域名；

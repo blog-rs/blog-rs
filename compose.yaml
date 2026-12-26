@@ -3,7 +3,7 @@
 #
 # 一键启动：
 #   cp .env.example .env   # 按需修改密钥与对外地址
-#   BLOG_DATA_SOURCE=fixtures BLOG_ENV=ci ./scripts/build_images.sh
+#   BLOG_DATA_SOURCE=fixtures BLOG_ENV=ci ./scripts/build_images.sh --builder docker
 #   docker compose up -d --no-build
 # build 字段保留给本地 Dockerfile 开发，--build 会覆盖同名的已扫描镜像。
 #

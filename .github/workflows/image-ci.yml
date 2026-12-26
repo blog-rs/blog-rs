@@ -6,6 +6,12 @@ on:
     tags: ['[0-9]+.[0-9]+.[0-9]+*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      builder:
+        description: Image builder (manual runs only, no registry push)
+        type: choice
+        default: apko
+        options: [apko, docker]
 
 concurrency:
   group: image-ci-${{ github.ref }}
@@ -22,11 +28,10 @@ jobs:
       BLOG_DATA_SOURCE: fixtures
       BLOG_ENV: ci
       NPM_REGISTRY: https://registry.npmjs.org
-      TRIVY_IMAGE: >-
-        aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+      BLOG_IMAGE_BUILDER: ${{ inputs.builder || 'apko' }}
     steps:
       - uses: actions/checkout@v7
-      - name: Verify licenses in Docker build contexts
+      - name: Verify application licenses
         run: |
           cmp LICENSE backend/LICENSE
           cmp LICENSE frontend/LICENSE
@@ -54,10 +59,12 @@ jobs:
       - name: Install Trivy on the runner
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          docker pull "$TRIVY_IMAGE"
-          tool=$(docker create "$TRIVY_IMAGE")
-          trap 'docker rm "$tool" >/dev/null' EXIT
-          docker cp "$tool:/usr/local/bin/trivy" "$RUNNER_TEMP/bin/trivy"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 \
+            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz \
+            -o trivy.tgz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz" | sha256sum -c -
+          tar -xzf trivy.tgz -C bin trivy
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Install Cosign on the runner
         run: |
@@ -67,7 +74,16 @@ jobs:
           echo "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6  $RUNNER_TEMP/bin/cosign" \
             | sha256sum --check
           chmod +x "$RUNNER_TEMP/bin/cosign"
+      - name: Install Bubblewrap for unprivileged Linux builds
+        if: env.BLOG_IMAGE_BUILDER == 'apko'
+        run: |
+          if ! command -v bwrap; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y bubblewrap
+          fi
+          bwrap --unshare-user --unshare-pid --ro-bind / / --proc /proc true
       - name: Install verified Melange and apko release binaries
+        if: env.BLOG_IMAGE_BUILDER == 'apko'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
@@ -95,16 +111,23 @@ jobs:
           trivy config --skip-version-check --exit-code 1 \
             --severity HIGH,CRITICAL frontend/Dockerfile
           trivy fs --skip-version-check --scanners secret --exit-code 1 .
-      - name: Package with Melange, build with apko and scan with Trivy
+      - name: Build images and require Trivy scans
         run: ./scripts/build_images.sh
+      - name: Export manually requested Docker images
+        if: env.BLOG_IMAGE_BUILDER == 'docker'
+        run: |
+          mkdir -p artifacts/images
+          for service in blog-backend blog-frontend; do
+            docker save --platform linux/amd64 "$service:local" -o "artifacts/images/$service.tar"
+          done
       - name: Collect per-image CycloneDX inventories
         run: |
           set -euo pipefail
           for service in blog-backend blog-frontend; do
             dir="artifacts/images/$service"
             mkdir -p "$dir"
-            trivy image --skip-version-check --image-src docker --format cyclonedx \
-              --output "$dir/runtime.cdx.json" "$service:local"
+            trivy image --skip-version-check --input "artifacts/images/$service.tar" \
+              --format cyclonedx --output "$dir/runtime.cdx.json"
             if [[ "$service" == blog-backend ]]; then
               cp artifacts/image-security/run.*/backend-rust.cdx.json "$dir/"
             else
@@ -115,19 +138,15 @@ jobs:
             done
             (cd "$dir" && sha256sum -- *.cdx.json > SHA256SUMS)
           done
-      - name: Package built Docker images
-        run: |
-          mkdir -p artifacts/images
-          docker save blog-backend:local | gzip -c > artifacts/images/blog-backend.tar.gz
-          docker save blog-frontend:local | gzip -c > artifacts/images/blog-frontend.tar.gz
-          (cd artifacts/images && sha256sum blog-backend.tar.gz blog-frontend.tar.gz > SHA256SUMS)
+      - name: Checksum scanned image archives
+        run: cd artifacts/images && sha256sum blog-backend.tar blog-frontend.tar > SHA256SUMS
       - name: Retain SBOMs and scan reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: image-security
           path: artifacts/image-security/
-      - name: Upload packaged Docker images
+      - name: Upload scanned image archives
         uses: actions/upload-artifact@v7
         with:
           name: blog-images
@@ -164,52 +183,50 @@ jobs:
         env:
           SERVICE: ${{ matrix.service }}
         run: |
-          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous"
-          mkdir -p "$DOCKER_CONFIG"
-          oras repo tags "ghcr.io/blog-rs/$SERVICE" > public-tags.txt
+          echo '{"auths":{}}' > "$RUNNER_TEMP/anon"
+          oras repo tags --registry-config "$RUNNER_TEMP/anon" "ghcr.io/blog-rs/$SERVICE" > public-tags.txt
           test -s public-tags.txt
       - name: Log in to GitHub Container Registry
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" \
-            | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      - name: Verify, load, and publish image to GHCR
+            | oras login ghcr.io -u "${{ github.actor }}" --password-stdin --registry-config "$RUNNER_TEMP/ghcr.json"
+      - name: Verify and publish the scanned OCI image to GHCR
         env:
           SERVICE: ${{ matrix.service }}
         run: |
           set -euo pipefail
           cd artifacts/images
-          archive="${SERVICE}.tar.gz"
+          archive="${SERVICE}.tar"
           checksum=$(awk -v file="$archive" '$2 == file' SHA256SUMS)
           test -n "$checksum"
           sha256sum --check - <<< "$checksum"
-          docker load -i "$archive"
+          config="$RUNNER_TEMP/ghcr.json"
           target="ghcr.io/${GITHUB_REPOSITORY_OWNER}/${SERVICE}"
           (cd "$SERVICE" && sha256sum --check SHA256SUMS)
           tag="$GITHUB_REF_NAME"
           if [[ "$GITHUB_REF_TYPE" == branch ]]; then tag="$tag-$GITHUB_SHA"; fi
-          docker tag "$SERVICE:local" "$target:$tag"
-          # Push only the scanned platform and attach its inventories separately.
-          docker push --platform linux/amd64 "$target:$tag"
-          digest=$(oras resolve "$target:$tag")
+          digest=$(oras resolve --oci-layout "$archive:local")
+          oras cp --from-oci-layout --to-registry-config "$config" "$archive:local" "$target:$tag"
+          test "$(oras resolve --registry-config "$config" "$target:$tag")" = "$digest"
           cd "$SERVICE"
           type=application/vnd.cyclonedx+json
           layers=()
           for file in *.cdx.json; do layers+=("$file:$type"); done
-          sbom=$(oras attach --artifact-type "$type" "$target@$digest" "${layers[@]}" \
+          sbom=$(oras attach --registry-config "$config" --artifact-type "$type" "$target@$digest" \
+            "${layers[@]}" \
             --format go-template --template '{{.digest}}')
           # Read back the image and its inventories as an unauthenticated user.
-          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous"
-          mkdir -p "$DOCKER_CONFIG"
-          test "$(oras resolve "$target:$tag")" = "$digest"
-          oras discover "$target@$digest" --format json --artifact-type "$type" \
+          echo '{"auths":{}}' > "$RUNNER_TEMP/anon"
+          test "$(oras resolve --registry-config "$RUNNER_TEMP/anon" "$target:$tag")" = "$digest"
+          oras discover --registry-config "$RUNNER_TEMP/anon" "$target@$digest" --format json --artifact-type "$type" \
             | jq -e --arg id "$sbom" 'any(.referrers[]; .digest == $id)'
-          oras pull "$target@$sbom" -o downloaded
+          oras pull --registry-config "$RUNNER_TEMP/anon" "$target@$sbom" -o downloaded
           (cd downloaded && sha256sum --check ../SHA256SUMS)
           echo "$target:$tag image $digest SBOM $sbom" | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ "$GITHUB_REF_TYPE" == branch ]]; then
-            oras tag --registry-config "$HOME/.docker/config.json" "$target@$digest" "$GITHUB_REF_NAME"
+            oras tag --registry-config "$config" "$target@$digest" "$GITHUB_REF_NAME"
           fi
-          test "$(oras resolve "$target:$GITHUB_REF_NAME")" = "$digest"
+          test "$(oras resolve --registry-config "$RUNNER_TEMP/anon" "$target:$GITHUB_REF_NAME")" = "$digest"
 
   release:
     if: github.ref_type == 'tag'

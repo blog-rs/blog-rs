@@ -23,12 +23,32 @@
 
 ### 方式一：Docker Compose（非 Kubernetes 用户推荐）
 
-从 `0.0.2-alpha` 起，发布镜像由 Melange 签包、apko 组装，Trivy 扫描通过后才打标签。请先安装[镜像构建工具](frontend/README.md#docker-镜像)。下面使用示例数据构建，生产环境请按链接中的说明指定实际 API。
+从 `0.0.2-alpha` 起，默认使用 Melange + apko。两种[构建方式](frontend/README.md#docker-镜像)都由 Trivy 检查。以下命令使用示例数据，生产构建请指定实际 API。
+
+**默认构建**在 Linux 上执行，无需 Docker。输出两个 OCI 归档，可直接交给支持 OCI 的工具。
+
+```bash
+BLOG_DATA_SOURCE=fixtures BLOG_ENV=ci ./scripts/build_images.sh
+```
+
+如果选择 Docker Compose 部署，在部署机上导入这两个文件。
+
+```bash
+docker load -i artifacts/images/blog-backend.tar
+docker load -i artifacts/images/blog-frontend.tar
+```
+
+**Docker 构建**可在装有 Docker 的机器上直接使用，跳过上面两步。脚本使用现有 Dockerfile 构建并在检查通过后打上本地标签，无需安装 Melange 和 apko。
+
+```bash
+BLOG_DATA_SOURCE=fixtures BLOG_ENV=ci ./scripts/build_images.sh --builder docker
+```
+
+**启动服务**时复用已扫描的镜像。直接使用 `docker compose up -d --build` 仍可进行本地开发，该原生命令不会执行脚本的 Trivy 检查。
 
 ```bash
 cp .env.example .env
 # 按需编辑 .env 中的密码与对外站点地址（生产模式设 BLOG_ENV=prod、BLOG_DEV_MODE=false）
-BLOG_DATA_SOURCE=fixtures BLOG_ENV=ci ./scripts/build_images.sh
 docker compose up -d --no-build
 
 # 首次启动后通过前端网关完成管理员初始化（后端无需开放端口）

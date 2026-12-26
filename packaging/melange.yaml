@@ -9,16 +9,51 @@ package:
 environment:
   contents:
     repositories:
-      - https://packages.wolfi.dev/os
+      - https://dl-cdn.alpinelinux.org/alpine/v3.25/main
     packages:
-      - wolfi-baselayout
+      - alpine-baselayout-data
       - busybox
+      - build-base
+      - ca-certificates-bundle
+      - cargo
+      - cmake
+      - curl
+      - nodejs
+      - rust
 
 pipeline:
+  - name: Compile static musl binaries
+    runs: |
+      . ./build.env
+      target="$(rustc -vV | awk '/^host:/ {print $2}')"
+      echo "Rust host: $target"
+      test -n "$target"
+      export RUSTFLAGS="-C target-feature=+crt-static"
+      cargo build --manifest-path backend/Cargo.toml --target "$target" --locked --release --bin blog-backend
+      cp "backend/target/$target/release/blog-backend" backend/
+      unset CARGO_PROFILE_RELEASE_LTO CARGO_PROFILE_RELEASE_CODEGEN_UNITS
+      cd frontend/gateway
+      cargo build --target "$target" --locked --release --bin blog-gateway
+      cp "target/$target/release/blog-gateway" ../
+
+  - name: Build Astro with the verified pnpm distribution
+    runs: |
+      . ./build.env
+      curl -fsSL --retry 3 https://registry.npmjs.org/pnpm/-/pnpm-10.34.9.tgz -o pnpm.tgz
+      hash=f49b5a8ea0fdedb44bb3c0c1d6575092a53c2950d95b7ad15df11f17974877a2
+      hash="$hash"de3a01c07e934e9b28ce716e51c09a94962c7306d09be2e1e4b18a8c8762fd32
+      echo "$hash  pnpm.tgz" | sha512sum -c -
+      tar -xzf pnpm.tgz
+      cd frontend
+      node ../package/bin/pnpm.cjs install --frozen-lockfile --registry="$NPM_REGISTRY"
+      ASTRO_TELEMETRY_DISABLED=1 node ../package/bin/pnpm.cjs build
+      test -s dist/sitemap-index.xml
+
   - name: Package the static Axum binary
     runs: |
       dest="${{targets.destdir}}"
-      install -Dm755 backend/blog-backend "$dest/usr/local/bin/blog-backend"
+      bin=backend/blog-backend
+      install -Dm755 "$bin" "$dest/usr/local/bin/blog-backend"
       install -Dm644 backend/LICENSE "$dest/usr/share/doc/blog-backend/LICENSE"
 
 subpackages:
@@ -28,9 +63,9 @@ subpackages:
       - name: Package the static gateway and the generated site
         runs: |
           dest="${{targets.subpkgdir}}"
-          install -Dm755 frontend/blog-gateway "$dest/usr/local/bin/blog-gateway"
+          bin=frontend/blog-gateway
+          install -Dm755 "$bin" "$dest/usr/local/bin/blog-gateway"
           install -Dm644 frontend/LICENSE "$dest/usr/share/doc/blog-frontend/LICENSE"
-          test -s frontend/dist/sitemap-index.xml
           mkdir -p "$dest/var/www/blog"
           cp -R frontend/dist/. "$dest/var/www/blog/"
           chmod -R a+rX "$dest/var/www/blog"
