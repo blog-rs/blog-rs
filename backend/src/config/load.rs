@@ -51,6 +51,11 @@ impl Config {
 
         let trusted_proxies =
             parse_cidrs(&env_or("BLOG_TRUSTED_PROXIES", ""), "BLOG_TRUSTED_PROXIES")?;
+        let mut blocked_ips = super::default_blocked_ips();
+        blocked_ips.extend(super::ip_block::parse_ip_or_cidrs(
+            &env_or("BLOG_BLOCKED_IPS", ""),
+            "BLOG_BLOCKED_IPS",
+        )?);
 
         Ok(HttpConfig {
             bind,
@@ -60,6 +65,7 @@ impl Config {
             shutdown_timeout_secs: u64_env("BLOG_HTTP_SHUTDOWN_TIMEOUT_SECS", 30)?,
             trust_forwarded_headers: !trusted_proxies.is_empty(),
             trusted_proxies,
+            blocked_ips,
         })
     }
 

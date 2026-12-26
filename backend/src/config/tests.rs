@@ -155,6 +155,52 @@ fn redacted_output_hides_secrets() {
     assert!(rendered.contains("***"));
 }
 
+#[test]
+fn default_blocked_ips_cover_all_anthropic_crawler_prefixes() {
+    use std::net::IpAddr;
+
+    let blocked = default_blocked_ips();
+    assert_eq!(blocked.len(), ANTHROPIC_CRAWLER_CIDRS.len());
+    assert_eq!(blocked.len(), 15);
+    assert!(
+        blocked
+            .iter()
+            .any(|net| net.contains(&"216.73.217.129".parse::<IpAddr>().unwrap()))
+    );
+    assert!(
+        blocked
+            .iter()
+            .any(|net| net.contains(&"153.61.208.200".parse::<IpAddr>().unwrap()))
+    );
+    assert!(
+        blocked
+            .iter()
+            .any(|net| net.contains(&"34.162.230.222".parse::<IpAddr>().unwrap()))
+    );
+    assert!(
+        !blocked
+            .iter()
+            .any(|net| net.contains(&"216.73.220.0".parse::<IpAddr>().unwrap()))
+    );
+}
+
+#[test]
+fn parse_ip_or_cidrs_accepts_single_ips_and_cidrs() {
+    use std::net::IpAddr;
+
+    let nets = ip_block::parse_ip_or_cidrs(
+        "203.0.113.5, 198.51.100.0/24, 2001:db8::1",
+        "BLOG_BLOCKED_IPS",
+    )
+    .unwrap();
+    assert_eq!(nets.len(), 3);
+    assert!(nets[0].contains(&"203.0.113.5".parse::<IpAddr>().unwrap()));
+    assert!(!nets[0].contains(&"203.0.113.6".parse::<IpAddr>().unwrap()));
+    assert!(nets[1].contains(&"198.51.100.42".parse::<IpAddr>().unwrap()));
+    assert!(nets[2].contains(&"2001:db8::1".parse::<IpAddr>().unwrap()));
+    assert!(ip_block::parse_ip_or_cidrs("not-an-ip", "BLOG_BLOCKED_IPS").is_err());
+}
+
 fn test_config() -> Config {
     Config {
         app: AppConfig {
@@ -170,6 +216,7 @@ fn test_config() -> Config {
             shutdown_timeout_secs: 30,
             trusted_proxies: Vec::new(),
             trust_forwarded_headers: false,
+            blocked_ips: default_blocked_ips(),
         },
         database: DatabaseConfig {
             url: Secret::new("postgres://blog:blog@127.0.0.1:5432/blog"),

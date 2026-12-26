@@ -100,8 +100,8 @@ impl ProxyHttp for Gateway {
             upstream.remove_header(name);
         }
         upstream.insert_header("x-forwarded-proto", self.public_scheme.as_str())?;
-        if let Some(address) = session.client_addr().and_then(|address| address.as_inet()) {
-            let ip = address.ip().to_canonical().to_string();
+        if let Some(ip) = self.client_ip(session) {
+            let ip = ip.to_string();
             upstream.insert_header("x-forwarded-for", &ip)?;
             upstream.insert_header("x-real-ip", &ip)?;
         }
@@ -127,7 +127,16 @@ impl ProxyHttp for Gateway {
 }
 
 impl Gateway {
+    fn client_ip(&self, session: &Session) -> Option<IpAddr> {
+        let peer = session.client_addr()?.as_inet()?.ip();
+        Some(self.security.client_ip(&session.req_header().headers, peer))
+    }
+
     fn reject_status(&self, session: &Session) -> Option<StatusCode> {
+        let client_ip = self.client_ip(session);
+        if client_ip.is_some_and(|ip| self.security.is_blocked_ip(ip)) {
+            return Some(StatusCode::FORBIDDEN);
+        }
         let incoming = session.req_header();
         let path = incoming.uri.path();
         if let Some(status) = security::check_exploit(
@@ -145,11 +154,7 @@ impl Gateway {
             return Some(StatusCode::FORBIDDEN);
         }
         // Per-IP rate limiting (stricter bucket on scrape-sensitive endpoints)
-        if let Some(client_ip) = session
-            .client_addr()
-            .and_then(|addr| addr.as_inet())
-            .map(|inet| inet.ip().to_canonical().to_string())
-        {
+        if let Some(client_ip) = client_ip {
             let general_ok = self.limiter.allow(
                 &format!("all:{client_ip}"),
                 self.security.rate_limit_per_min,
@@ -213,7 +218,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         static_root,
         upstream,
         public_scheme,
-        security: security::SecurityPolicy::from_env(),
+        security: security::SecurityPolicy::from_env()?,
         limiter: security::RateLimiter::new(),
     };
     let mut server = Server::new(None)?;

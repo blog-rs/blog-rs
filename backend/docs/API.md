@@ -257,8 +257,10 @@ Key metrics: `blog_http_requests_total`, `blog_http_request_duration_seconds`, `
 Returns `User-agent: *\nDisallow: /\n` (`text/plain; charset=utf-8`). All non-feed backend responses also carry
 `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex` so search engines never index backend endpoints.
 The backend also rejects requests identifying as `ClaudeBot`, `Claude-User`, `Claude-SearchBot`, `Claude-Web`
-or `anthropic-ai` with HTTP 403, except for GET and HEAD requests to `/robots.txt`. This applies even when
-the backend is reached directly.
+or `anthropic-ai` with HTTP 403, except for GET and HEAD requests to `/robots.txt`. In addition, all IP ranges
+published in Anthropic's official crawler list (`https://claude.com/crawling/bots.json`), plus any extra
+CIDRs/IPs configured via `BLOG_BLOCKED_IPS`, are unconditionally rejected with HTTP 403 across all endpoints
+regardless of `User-Agent`. This applies even when the backend is reached directly.
 
 ### `GET /openapi.json` ✅ implemented
 

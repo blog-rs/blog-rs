@@ -97,7 +97,11 @@ pub fn client_ip(
     peer.map(|addr| peer_or_forwarded_ip(headers, &state.config().http, addr.ip()).to_string())
 }
 
-fn peer_or_forwarded_ip(headers: &HeaderMap, config: &HttpConfig, peer: IpAddr) -> IpAddr {
+pub(crate) fn peer_or_forwarded_ip(
+    headers: &HeaderMap,
+    config: &HttpConfig,
+    peer: IpAddr,
+) -> IpAddr {
     let trusted = |ip| config.trusted_proxies.iter().any(|net| net.contains(&ip));
     let peer = peer.to_canonical();
     let mut client = peer;
@@ -270,6 +274,7 @@ mod tests {
             shutdown_timeout_secs: 10,
             trusted_proxies: vec!["10.0.0.0/8".parse().unwrap()],
             trust_forwarded_headers: true,
+            blocked_ips: Vec::new(),
         };
         let mut headers = HeaderMap::new();
         headers.append(

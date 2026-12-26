@@ -1,11 +1,15 @@
 //! Gateway-level anti-scraping, anti-hotlinking, exploit defense, and rate limiting.
 
+use std::net::IpAddr;
+
 use http::{HeaderMap, Method, header};
 mod exploit;
+mod ip_block;
 mod rate_limit;
 #[cfg(test)]
 mod tests;
 pub use exploit::check_exploit;
+pub use ip_block::{IpCidr, default_blocked_ips, resolve_client_ip};
 pub use rate_limit::RateLimiter;
 
 const ALLOWED_SEARCH_BOTS: &[&str] = &[
@@ -69,6 +73,8 @@ const ANTHROPIC_BOTS: &[&str] = &[
 pub struct SecurityPolicy {
     pub anti_scrape: bool,
     pub blocked_agents: Vec<String>,
+    pub blocked_ips: Vec<IpCidr>,
+    pub trusted_proxies: Vec<IpCidr>,
     pub allow_empty_referer: bool,
     pub allowed_referers: Vec<String>,
     pub rate_limit_per_min: u32,
@@ -83,6 +89,8 @@ impl Default for SecurityPolicy {
                 .iter()
                 .map(|s| (*s).to_owned())
                 .collect(),
+            blocked_ips: default_blocked_ips(),
+            trusted_proxies: Vec::new(),
             allow_empty_referer: true,
             allowed_referers: Vec::new(),
             rate_limit_per_min: 300,
@@ -92,43 +100,77 @@ impl Default for SecurityPolicy {
 }
 
 impl SecurityPolicy {
-    pub fn from_env() -> Self {
+    pub fn from_env() -> Result<Self, String> {
         let mut policy = Self::default();
+        policy.apply_scrape_env();
+        policy.apply_ip_env()?;
+        policy.apply_rate_limit_env();
+        Ok(policy)
+    }
+
+    fn apply_scrape_env(&mut self) {
         if let Ok(raw) = std::env::var("BLOG_GATEWAY_ANTI_SCRAPE") {
-            policy.anti_scrape = !matches!(
+            self.anti_scrape = !matches!(
                 raw.trim().to_ascii_lowercase().as_str(),
                 "0" | "false" | "off"
             );
         }
         if let Ok(extra) = std::env::var("BLOG_GATEWAY_BLOCKED_UA") {
-            for token in extra.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-                policy.blocked_agents.push(token.to_ascii_lowercase());
-            }
+            self.blocked_agents.extend(
+                extra
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_ascii_lowercase),
+            );
         }
         if let Ok(raw) = std::env::var("BLOG_GATEWAY_ALLOW_EMPTY_REFERER") {
-            policy.allow_empty_referer = !matches!(
+            self.allow_empty_referer = !matches!(
                 raw.trim().to_ascii_lowercase().as_str(),
                 "0" | "false" | "off"
             );
         }
         if let Ok(allowed) = std::env::var("BLOG_GATEWAY_ALLOWED_REFERERS") {
-            policy.allowed_referers = allowed
+            self.allowed_referers = allowed
                 .split(',')
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .filter_map(normalize_host_or_origin)
                 .collect();
         }
+    }
+
+    fn apply_ip_env(&mut self) -> Result<(), String> {
+        if let Ok(extra) = std::env::var("BLOG_GATEWAY_BLOCKED_IPS") {
+            self.blocked_ips.extend(ip_block::parse_cidr_list(
+                &extra,
+                "BLOG_GATEWAY_BLOCKED_IPS",
+            )?);
+        }
+        if let Ok(proxies) = std::env::var("BLOG_GATEWAY_TRUSTED_PROXIES") {
+            self.trusted_proxies =
+                ip_block::parse_cidr_list(&proxies, "BLOG_GATEWAY_TRUSTED_PROXIES")?;
+        }
+        Ok(())
+    }
+
+    fn apply_rate_limit_env(&mut self) {
         if let Ok(limit) = std::env::var("BLOG_GATEWAY_RATE_LIMIT_PER_MIN")
             && let Ok(parsed) = limit.trim().parse::<u32>()
         {
-            policy.rate_limit_per_min = parsed;
+            self.rate_limit_per_min = parsed;
             if parsed > 0 {
-                policy.sensitive_rate_limit_per_min =
-                    parsed.min(policy.sensitive_rate_limit_per_min);
+                self.sensitive_rate_limit_per_min = parsed.min(self.sensitive_rate_limit_per_min);
             }
         }
-        policy
+    }
+
+    pub fn client_ip(&self, headers: &HeaderMap, peer: IpAddr) -> IpAddr {
+        resolve_client_ip(headers, &self.trusted_proxies, peer)
+    }
+
+    pub fn is_blocked_ip(&self, ip: IpAddr) -> bool {
+        self.blocked_ips.iter().any(|cidr| cidr.contains(ip))
     }
 
     pub fn is_blocked_user_agent(&self, method: &Method, path: &str, headers: &HeaderMap) -> bool {

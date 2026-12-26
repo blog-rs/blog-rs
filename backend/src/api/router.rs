@@ -79,8 +79,11 @@ pub fn build(state: AppState) -> Router {
             state.clone(),
             handlers::setup::require_initialised,
         ))
-        // 防 Exploit 与扫描探测门禁
-        .layer(middleware::from_fn(app_middleware::exploit_guard))
+        // 防 Exploit、扫描探测与 IP 黑名单门禁
+        .layer(middleware::from_fn_with_state(
+            state.config().http.clone(),
+            app_middleware::exploit_guard,
+        ))
         // 处理超时
         .layer(middleware::from_fn_with_state(
             timeout,

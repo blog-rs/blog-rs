@@ -141,3 +141,94 @@ fn rate_limiter_enforces_per_bucket_cap() {
     assert!(!limiter.allow("1.2.3.4", 2));
     assert!(limiter.allow("5.6.7.8", 2));
 }
+
+#[test]
+fn default_ip_blacklist_blocks_all_anthropic_claudebot_ranges() {
+    let policy = SecurityPolicy::default();
+    assert_eq!(
+        policy.blocked_ips.len(),
+        ip_block::ANTHROPIC_CRAWLER_CIDRS.len()
+    );
+    assert_eq!(policy.blocked_ips.len(), 15);
+
+    for blocked in [
+        "216.73.216.0",
+        "216.73.217.129",
+        "216.73.219.255",
+        "::ffff:216.73.216.10",
+        "153.61.208.192",
+        "153.61.208.223",
+        "34.152.124.140",
+        "34.153.21.190",
+        "34.162.27.34",
+        "34.162.86.102",
+        "34.162.90.102",
+        "34.162.111.78",
+        "34.162.153.71",
+        "34.162.191.81",
+        "34.162.230.222",
+        "34.162.244.71",
+        "34.186.252.4",
+        "136.79.143.251",
+        "136.83.20.215",
+    ] {
+        let ip: IpAddr = blocked.parse().unwrap();
+        assert!(policy.is_blocked_ip(ip), "should block {blocked}");
+    }
+
+    for allowed in [
+        "216.73.215.255",
+        "216.73.220.0",
+        "153.61.208.191",
+        "153.61.208.224",
+        "34.162.230.221",
+        "127.0.0.1",
+        "::1",
+        "198.51.100.7",
+        "2001:db8::1",
+    ] {
+        let ip: IpAddr = allowed.parse().unwrap();
+        assert!(!policy.is_blocked_ip(ip), "should allow {allowed}");
+    }
+}
+
+#[test]
+fn cidr_parser_accepts_ipv4_ipv6_and_rejects_invalid() {
+    let v4_single = IpCidr::parse("203.0.113.9").unwrap();
+    assert!(v4_single.contains("203.0.113.9".parse().unwrap()));
+    assert!(!v4_single.contains("203.0.113.10".parse().unwrap()));
+
+    let v6_net = IpCidr::parse("2001:db8::/32").unwrap();
+    assert!(v6_net.contains("2001:db8:abcd::1".parse().unwrap()));
+    assert!(!v6_net.contains("2001:db9::1".parse().unwrap()));
+
+    assert!(IpCidr::parse("203.0.113.0/33").is_none());
+    assert!(IpCidr::parse("2001:db8::/129").is_none());
+    assert!(IpCidr::parse("not-an-ip").is_none());
+    assert!(ip_block::parse_cidr_list("203.0.113.1, bad-cidr", "TEST").is_err());
+}
+
+#[test]
+fn trusted_proxy_resolution_walks_xff_only_for_trusted_peers() {
+    let mut policy = SecurityPolicy::default();
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        "x-forwarded-for",
+        HeaderValue::from_static("216.73.216.10, 10.0.0.8"),
+    );
+
+    // Without trusted proxies, X-Forwarded-For is ignored.
+    let direct = policy.client_ip(&headers, "10.0.0.1".parse().unwrap());
+    assert_eq!(direct, "10.0.0.1".parse::<IpAddr>().unwrap());
+
+    // With 10.0.0.0/8 trusted, stops at first untrusted hop (ClaudeBot IP).
+    policy.trusted_proxies = vec![IpCidr::parse("10.0.0.0/8").unwrap()];
+    let resolved = policy.client_ip(&headers, "10.0.0.1".parse().unwrap());
+    assert_eq!(resolved, "216.73.216.10".parse::<IpAddr>().unwrap());
+    assert!(policy.is_blocked_ip(resolved));
+
+    // Untrusted peer cannot spoof X-Forwarded-For.
+    let untrusted = policy.client_ip(&headers, "198.51.100.20".parse().unwrap());
+    assert_eq!(untrusted, "198.51.100.20".parse::<IpAddr>().unwrap());
+    assert!(!policy.is_blocked_ip(untrusted));
+}

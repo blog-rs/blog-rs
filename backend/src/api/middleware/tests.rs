@@ -68,6 +68,22 @@ fn seo_feed_detection_matches_only_feeds_and_sitemaps() {
     assert!(!is_public_seo_feed("/openapi.json"));
 }
 
+fn test_http_config(trusted_proxies: Vec<&str>) -> crate::config::HttpConfig {
+    let trusted_proxies = trusted_proxies
+        .into_iter()
+        .map(|cidr| cidr.parse().unwrap())
+        .collect::<Vec<_>>();
+    crate::config::HttpConfig {
+        bind: "127.0.0.1:8080".parse().unwrap(),
+        body_limit_bytes: 1024,
+        request_timeout_secs: 30,
+        shutdown_timeout_secs: 30,
+        trust_forwarded_headers: !trusted_proxies.is_empty(),
+        trusted_proxies,
+        blocked_ips: crate::config::default_blocked_ips(),
+    }
+}
+
 #[tokio::test]
 async fn direct_backend_blocks_anthropic_bots_except_for_robots_txt() {
     use axum::{Router, body::Body, http::StatusCode, middleware, routing::get};
@@ -76,7 +92,10 @@ async fn direct_backend_blocks_anthropic_bots_except_for_robots_txt() {
     let app = Router::new()
         .route("/rss.xml", get(|| async { "<rss/>" }))
         .route("/robots.txt", get(crate::api::handlers::health::robots_txt))
-        .layer(middleware::from_fn(exploit_guard));
+        .layer(middleware::from_fn_with_state(
+            test_http_config(Vec::new()),
+            exploit_guard,
+        ));
     for bot in [
         "ClaudeBot",
         "Claude-User",
@@ -100,6 +119,86 @@ async fn direct_backend_blocks_anthropic_bots_except_for_robots_txt() {
 }
 
 #[tokio::test]
+async fn exploit_guard_blocks_blacklisted_claudebot_ips_on_all_paths() {
+    use axum::{
+        Router, body::Body, extract::ConnectInfo, http::StatusCode, middleware, routing::get,
+    };
+    use std::net::{IpAddr, SocketAddr};
+    use tower::ServiceExt as _;
+
+    let app = Router::new()
+        .route("/api/v1/articles", get(|| async { "ok" }))
+        .route("/robots.txt", get(crate::api::handlers::health::robots_txt))
+        .layer(middleware::from_fn_with_state(
+            test_http_config(vec!["10.0.0.0/8"]),
+            exploit_guard,
+        ));
+
+    // Direct requests from ClaudeBot IPs are rejected with 403 on every path even with browser UA.
+    for ip in [
+        "216.73.216.0",
+        "216.73.219.255",
+        "::ffff:216.73.216.42",
+        "153.61.208.192",
+        "153.61.208.223",
+        "34.152.124.140",
+        "34.153.21.190",
+        "34.162.27.34",
+        "34.162.86.102",
+        "34.162.90.102",
+        "34.162.111.78",
+        "34.162.153.71",
+        "34.162.191.81",
+        "34.162.230.222",
+        "34.162.244.71",
+        "34.186.252.4",
+        "136.79.143.251",
+        "136.83.20.215",
+    ] {
+        let addr = SocketAddr::new(ip.parse::<IpAddr>().unwrap(), 54321);
+        for path in ["/api/v1/articles", "/robots.txt"] {
+            let mut request = Request::builder()
+                .uri(path)
+                .header(header::USER_AGENT, "Mozilla/5.0")
+                .body(Body::empty())
+                .unwrap();
+            request.extensions_mut().insert(ConnectInfo(addr));
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{ip} {path}");
+        }
+    }
+
+    // Trusted proxy forwarding a ClaudeBot IP is rejected with 403.
+    let mut forwarded = Request::builder()
+        .uri("/api/v1/articles")
+        .header("x-forwarded-for", "216.73.216.10")
+        .body(Body::empty())
+        .unwrap();
+    forwarded
+        .extensions_mut()
+        .insert(ConnectInfo("10.0.0.2:44321".parse::<SocketAddr>().unwrap()));
+    let response = app.clone().oneshot(forwarded).await.unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+    // Non-blacklisted IPs (including adjacent range boundaries) are allowed.
+    for ip in [
+        "216.73.215.255",
+        "216.73.220.0",
+        "153.61.208.191",
+        "198.51.100.7",
+    ] {
+        let addr = SocketAddr::new(ip.parse::<IpAddr>().unwrap(), 54321);
+        let mut request = Request::builder()
+            .uri("/api/v1/articles")
+            .body(Body::empty())
+            .unwrap();
+        request.extensions_mut().insert(ConnectInfo(addr));
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{ip}");
+    }
+}
+
+#[tokio::test]
 async fn middleware_enforces_security_headers_anti_indexing_and_exploit_guard() {
     use axum::{Router, body::Body, http::StatusCode, middleware, routing::get};
     use http_body_util::BodyExt as _;
@@ -110,7 +209,10 @@ async fn middleware_enforces_security_headers_anti_indexing_and_exploit_guard() 
         .route("/api/v1/users/me", get(|| async { "me" }))
         .route("/rss.xml", get(|| async { "<rss/>" }))
         .route("/robots.txt", get(crate::api::handlers::health::robots_txt))
-        .layer(middleware::from_fn(exploit_guard))
+        .layer(middleware::from_fn_with_state(
+            test_http_config(Vec::new()),
+            exploit_guard,
+        ))
         .layer(middleware::from_fn(security_headers));
 
     // 1. API responses carry X-Robots-Tag noindex and full security headers.
