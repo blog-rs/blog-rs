@@ -5,11 +5,11 @@ contents:
     - wolfi-baselayout=20230201-r31
     - ca-certificates-bundle=20261118-r0
     - tzdata=2026f-r1
-    - blog-backend=0.0.2_alpha-r0
+    - blog-backend=0.0.3_alpha-r0
 
 annotations:
   org.opencontainers.image.licenses: LicenseRef-MITNC-1.0
-  org.opencontainers.image.version: 0.0.2-alpha
+  org.opencontainers.image.version: 0.0.3-alpha
 
 accounts:
   groups:
