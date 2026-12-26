@@ -15,7 +15,7 @@
   - 前端提供中英文 `canonical` / `hreflang`、Open Graph / Twitter Card、文章直达服务端元数据注入、实时双语 RSS 与分片 Sitemap 及精细化 `robots.txt`；
   - 后端独立返回 `GET /robots.txt`（`Disallow: /`），除经前端代理的公开 RSS/Sitemap 外所有响应均注入 `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex`，且生产环境默认隐藏 `/openapi.json`。
 - **统一防爬、防盗链与防 Exploit**：
-  - 前端 `robots.txt` 对 Anthropic 爬虫声明全站禁止抓取。网关与后端均按 User-Agent 拦截，允许爬虫读取规则，其他内容请求返回 403。详见[前端说明](frontend/README.md)。
+  - 前端 `robots.txt` 对 Anthropic 爬虫声明全站禁止抓取；网关与后端同时内置 [Anthropic 官方爬虫 IP 列表](https://claude.com/crawling/bots.json)（`ClaudeBot`、`Claude-SearchBot`、`Claude-User`）访问黑名单，并按 User-Agent 与客户端 IP 双重拦截，黑名单 IP 访问全站任意路径直接返回 403。详见[前端说明](frontend/README.md)。
   - 网关层拦截常见漏洞扫描器与恶意爬虫/AI 抓取 UA（同时放行 Googlebot/Bingbot/Baiduspider 等主流搜索引擎），实施按 IP 分级限流、图片/字体/媒体 Referer 防盗链、路径遍历与扫描探测路径拦截，并注入严格 CSP（零内联脚本/样式）、`Permissions-Policy`、`COOP`/`CORP` 与 HTTPS HSTS；
   - 后端层实施 `exploit_guard`、`browser_guard`（`Origin`/`Referer`/`Sec-Fetch-Site` 校验）、`HttpOnly + SameSite=Strict` Cookie 会话、`X-CSRF-Token` 服务端绑定双提交、`session_version` 即时会话吊销、TOTP 两步验证、媒体防盗链与沙箱响应头、按用户 JSONB 位掩码权限（无权限统一返回 404 防枚举）。
 

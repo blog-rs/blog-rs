@@ -447,6 +447,6 @@ Markdown 源码和预览，媒体库可复制图片链接。
 
 部署验收时，发布一篇测试文章，在新浏览器会话中分别直接打开中文和英文入口的文章地址并刷新。检查地址保留、界面语言和正文加载，再检查对应语言的 RSS 是否立即包含新文章。仓库的[重建工作流](../.github/workflows/rebuild.yml)每 30 分钟调度一次，也支持手动触发。
 
-站点在 `/robots.txt` 中对 [Anthropic 的三种爬虫](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler)（`ClaudeBot`、`Claude-User`、`Claude-SearchBot`）及旧标识 `Claude-Web`、`anthropic-ai` 分别声明 `Disallow: /`。Pingora 默认允许这些爬虫用 GET 或 HEAD 读取规则，对其页面、资源、API、RSS 和 Sitemap 请求返回 403。设置 `BLOG_GATEWAY_ANTI_SCRAPE=false` 会关闭网关的 UA 拦截，静态规则和后端独立拦截仍生效。UA 可以伪造，无法据此识别所有抓取来源。
+站点在 `/robots.txt` 中对 [Anthropic 的三种爬虫](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler)（`ClaudeBot`、`Claude-User`、`Claude-SearchBot`）及旧标识 `Claude-Web`、`anthropic-ai` 分别声明 `Disallow: /`。同时，Pingora 网关与后端均默认将 [Anthropic 官方爬虫 IP 列表](https://claude.com/crawling/bots.json) 中的全部网段纳入访问黑名单，对来自黑名单 IP 的所有请求直接返回 403（不依赖客户端自报 UA，也不受 `BLOG_GATEWAY_ANTI_SCRAPE=false` 影响）；可通过 `BLOG_GATEWAY_BLOCKED_IPS` / `BLOG_BLOCKED_IPS` 追加更多 IP/CIDR，前置负载均衡器场景下通过 `BLOG_GATEWAY_TRUSTED_PROXIES` 声明可信代理网段以解析真实客户端 IP。对于非黑名单 IP 但自报上述 Anthropic UA 的请求，Pingora 与后端默认允许其用 GET 或 HEAD 读取 `/robots.txt`，对其余页面、资源、API、RSS 和 Sitemap 请求返回 403。
 
 爬虫通过 `/robots.txt` 中的 `Sitemap` 指令发现 `/sitemap-index.xml`。部署后从线上 `robots.txt` 跟进索引及其引用的 XML 文件（如 `/sitemap-0.xml`），确认都可通过网关访问，且 `<loc>` 使用对外域名。每次静态构建会列出构建时公开的文章、独立页面、分类和公共列表页。文章按正文语言列出规范 URL，使用仓库内的 Pingora 网关时，RSS 和 sitemap 请求优先转发到后端，按数据库当前公开内容生成。发布、归档和删除后无需重建，纯静态托管仍使用构建期快照。

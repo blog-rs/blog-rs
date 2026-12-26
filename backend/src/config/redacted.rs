@@ -21,6 +21,7 @@ impl Config {
                 "shutdown_timeout_secs": self.http.shutdown_timeout_secs,
                 "trust_forwarded_headers": self.http.trust_forwarded_headers,
                 "trusted_proxies": self.http.trusted_proxies.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                "blocked_ips": self.http.blocked_ips.iter().map(ToString::to_string).collect::<Vec<_>>(),
             },
             "database": {
                 "url": self.database.url.expose_redacted(),

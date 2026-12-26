@@ -4,11 +4,13 @@
 //! 启动代码应用命令行开关（`--safe-mode` / `--dev`），并用 [`Config::redacted`] 生成脱敏日志。
 
 mod environment;
+mod ip_block;
 mod load;
 mod redacted;
 mod secret;
 mod validate;
 
+pub use ip_block::{ANTHROPIC_CRAWLER_CIDRS, default_blocked_ips};
 pub use secret::Secret;
 
 #[cfg(test)]
@@ -105,6 +107,8 @@ pub struct HttpConfig {
     pub trusted_proxies: Vec<IpNet>,
     /// 是否信任 `X-Forwarded-For`（为空表示完全不信任）。
     pub trust_forwarded_headers: bool,
+    /// 访问黑名单 IP/CIDR 列表（默认包含 Anthropic ClaudeBot 爬虫网段，可通过 `BLOG_BLOCKED_IPS` 追加）。
+    pub blocked_ips: Vec<IpNet>,
 }
 
 /// 数据库配置。
