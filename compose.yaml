@@ -3,7 +3,9 @@
 #
 # 一键启动：
 #   cp .env.example .env   # 按需修改密钥与对外地址
-#   docker compose up -d --build
+#   BLOG_DATA_SOURCE=fixtures BLOG_ENV=ci ./scripts/build_images.sh --builder docker
+#   docker compose up -d --no-build
+# build 字段保留给本地 Dockerfile 开发，--build 会覆盖同名的已扫描镜像。
 #
 # 安全与隔离边界：
 #   - 仅 frontend（Astro 静态站 + Pingora 网关）绑定宿主机端口并对外提供服务；

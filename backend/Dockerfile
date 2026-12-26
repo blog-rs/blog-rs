@@ -8,7 +8,7 @@
 # 依赖来源由构建上下文里的 .cargo/config.toml 管理。
 #
 # 两条构建路径（同一个 Dockerfile，靠 --target 选择）：
-#   * `image`           —— 默认。构建器通过 Cargo 拉取依赖，适合 CI / 生产。
+#   * `image`           —— 默认。构建器通过 Cargo 拉取依赖，用于 Docker 构建选项。
 #   * `image-offline`   —— 先用宿主机已下载的 crate 缓存预热，再 `--offline` 构建。
 #                          适合本地迭代：国内镜像对小体积冷门 crate 会「200 但极慢」
 #                          （实测 30 秒零字节），cargo 默认 low-speed-limit=10B/s +
@@ -33,7 +33,7 @@ COPY Cargo.toml Cargo.lock LICENSE ./
 COPY migrations ./migrations
 COPY src ./src
 COPY examples ./examples
-RUN mkdir -p /runtime/run
+RUN mkdir -p /runtime/run && chmod 0750 /runtime/run && chown 10001:10001 /runtime/run
 
 # 这两个参数用来放宽 release profile：
 # `[profile.release]` 里的 `lto = "thin"` + `codegen-units = 1` 对全部依赖生效，
@@ -76,7 +76,7 @@ LABEL org.opencontainers.image.licenses="LicenseRef-MITNC-1.0"
 COPY LICENSE /usr/share/doc/blog-backend/LICENSE
 
 # 默认 JWT 密钥、引导令牌和媒体都写入 /app/run。
-COPY --from=build-base --chown=10001:10001 /runtime/ /app/
+COPY --from=build-base /runtime/ /app/
 WORKDIR /app
 USER 10001:10001
 
