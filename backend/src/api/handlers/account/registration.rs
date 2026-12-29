@@ -1,3 +1,4 @@
+use crate::api::dto::responses as wire;
 use crate::api::handlers::setup::{client_ip, map_auth_error, request_id};
 use crate::api::middleware::rate_limit_ip;
 use crate::api::state::AppState;
@@ -30,7 +31,13 @@ pub struct RegisterRequest {
 }
 
 /// `POST /api/v1/users`
-#[utoipa::path(post, path = "/api/v1/users", tag = "users", responses((status = 201, description = "Registered")))]
+#[utoipa::path(
+    post,
+    path = "/api/v1/users",
+    tag = "users",
+    request_body = RegisterRequest,
+    responses((status = 201, description = "Registered", body = wire::ApiResponse<wire::Registered>))
+)]
 pub async fn register(
     State(state): State<AppState>,
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,

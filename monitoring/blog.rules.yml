@@ -1,0 +1,211 @@
+groups:
+  - name: blog-lifecycle
+    rules:
+      # Keep one complete snapshot per site. A successful pull supersedes an older
+      # push. A fresh push remains visible after a strict startup refusal.
+      - record: blog:eol_latest:timestamp_seconds
+        expr: topk by (blog_site) (1, blog_eol_last_check_timestamp_seconds{job=~"blog-backend|blog-eol"})
+      - record: blog:eol_fresh:timestamp_seconds
+        expr: |
+          blog:eol_latest:timestamp_seconds
+          >= on (blog_site, job, instance) (time() - 2 * blog_eol_check_interval_seconds - 300)
+      - record: blog:eol_status:current
+        expr: |
+          max by (blog_site, product, verdict) (
+            blog_dependency_eol_status
+            and on (blog_site, job, instance) blog:eol_fresh:timestamp_seconds
+          )
+      # Preserve the original day-based query, recalculating it at UTC midnight.
+      - record: blog_dependency_eol_days_remaining
+        expr: |
+          ceil((max by (blog_site, product) (
+            blog_dependency_eol_timestamp_seconds
+            and on (blog_site, job, instance) blog:eol_fresh:timestamp_seconds
+          ) - time()) / 86400)
+      - record: blog:eol_strict_failure:current
+        expr: |
+          max by (blog_site, product) (
+            blog_dependency_eol_strict_failure
+            and on (blog_site, job, instance) blog:eol_fresh:timestamp_seconds
+          )
+      - alert: BlogDependencyEolApproaching
+        expr: blog:eol_status:current{verdict="approaching"} == 1
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.product }} 即将停止维护，请安排升级'
+      - alert: BlogDependencyEolEnded
+        expr: blog:eol_status:current{verdict="ended"} == 1
+        labels: {severity: critical}
+        annotations:
+          summary: '{{ $labels.product }} 已停止维护，请升级到受支持的版本'
+      - alert: BlogDependencySupportEnded
+        expr: blog:eol_status:current{verdict="support_ended"} == 1
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.product }} 已结束主流支持，请核对升级计划'
+      - alert: BlogDependencyLifecycleUnknown
+        expr: |
+          blog:eol_status:current{verdict=~"unknown|unavailable"} == 1
+          unless on (blog_site, product) (blog:eol_strict_failure:current == 1)
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: '无法判定 {{ $labels.product }} 生命周期，请检查版本、出口和缓存'
+      - alert: BlogDependencyStrictCheckFailed
+        expr: |
+          (blog:eol_strict_failure:current == 1)
+          unless on (blog_site, product) blog:eol_status:current{verdict="ended"}
+        labels: {severity: critical}
+        annotations:
+          summary: '{{ $labels.product }} 未通过严格检查，当前配置将拒绝启动'
+      - alert: BlogEolCheckStale
+        expr: |
+          max by (blog_site) (
+            (up{job="blog-backend"} == 1 or blog:eol_latest:timestamp_seconds)
+            unless on (blog_site) blog:eol_fresh:timestamp_seconds
+          )
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: '没有有效的生命周期检查结果，请检查后台任务和 Pushgateway'
+      - alert: BlogEolPushFailed
+        expr: blog_eol_push_success == 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: '生命周期快照推送失败，请检查 Pushgateway 连接和凭据'
+      - alert: BlogEolPushMissing
+        expr: |
+          (blog_eol_push_success == 1)
+          unless on (blog_site) blog_eol_last_check_timestamp_seconds{job="blog-eol"}
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: '后端已推送但未抓到对应站点的快照，请检查抓取配置和分组'
+
+  - name: blog-runtime
+    rules:
+      - record: blog:requests:rate5m
+        expr: |
+          sum by (blog_site, job, status) (
+            rate({__name__=~"blog_(http|gateway)_requests_total"}[5m])
+          )
+      - record: blog:request_duration_seconds:p95
+        expr: |
+          histogram_quantile(0.95, sum by (blog_site, job, le) (
+            rate({__name__=~"blog_(http|gateway)_request_duration_seconds_bucket"}[5m])
+          ))
+      - record: blog:errors:ratio5m
+        expr: |
+          (sum by (blog_site, job) (blog:requests:rate5m{status=~"5.."})
+          or 0 * sum by (blog_site, job) (blog:requests:rate5m))
+          / clamp_min(sum by (blog_site, job) (blog:requests:rate5m), 0.000001)
+      - record: blog:db_pool:utilization
+        expr: |
+          sum without (state) (blog_db_pool_connections{state="in_use"})
+          / blog_db_pool_max_connections
+      - alert: BlogTargetDown
+        expr: up{job=~"blog-(backend|gateway|pushgateway|alertmanager)"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: '无法抓取 {{ $labels.job }}，请检查进程、网络和抓取凭据'
+      - alert: BlogDependencyDown
+        expr: blog_dependency_up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: '{{ $labels.dependency }} 连续探测失败'
+      - alert: BlogDatabasePoolBusy
+        expr: blog:db_pool:utilization > 0.9
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: 'PostgreSQL 连接池持续占用超过 90%，请检查慢查询和长事务'
+      - alert: BlogHighErrorRate
+        expr: |
+          (blog:errors:ratio5m > 0.05)
+          and on (blog_site, job) (sum by (blog_site, job) (blog:requests:rate5m) >= 0.1)
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: '{{ $labels.job }} 的 5xx 比例持续超过 5%'
+      - alert: BlogHighLatency
+        expr: |
+          (blog:request_duration_seconds:p95 > 1)
+          and on (blog_site, job) (sum by (blog_site, job) (blog:requests:rate5m) >= 0.1)
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.job }} 的请求耗时 P95 持续超过 1 秒'
+      - alert: BlogAuditWriteFailed
+        expr: increase(blog_audit_write_failures_total[15m]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: '审计日志写入失败，请检查数据库和事务回滚情况'
+      - alert: BlogBackgroundTaskStalled
+        # A scrape older than four normal intervals can belong to a removed replica.
+        expr: |
+          (time() - blog_background_last_success_timestamp_seconds > 150)
+          and (time() - timestamp(blog_background_last_success_timestamp_seconds) < 60)
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: '后台任务 {{ $labels.task }} 长时间未成功执行'
+      - alert: BlogProductionDevMode
+        expr: blog_dev_mode_enabled{environment="prod"} == 1
+        labels: {severity: critical}
+        annotations:
+          summary: '生产环境启用了开发模式，请检查启动参数'
+      - alert: BlogAuthFailures
+        expr: sum by (blog_site, stage) (increase(blog_auth_failures_total{stage!="refresh"}[5m])) >= 20
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.stage }} 阶段认证失败增多，请核对访问日志'
+      - alert: BlogVisitorRateLimited
+        expr: |
+          sum by (blog_site, job) (
+            increase(blog_rate_limit_rejections_total{bucket!="ci-read"}[5m])
+            or increase(blog_gateway_rejections_total{reason="rate_limit"}[5m])
+          ) >= 30
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.job }} 持续触发访客限流，请核对流量与代理配置'
+      - alert: BlogCiRateLimited
+        expr: |
+          sum by (blog_site, job) (
+            increase(blog_rate_limit_rejections_total{bucket="ci-read"}[5m])
+            or increase(blog_gateway_rejections_total{reason="ci_rate_limit"}[5m])
+          ) >= 10
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.job }} 的 CI 读取配额持续耗尽，请检查并发构建'
+      - alert: BlogAlertDeliveryFailed
+        expr: |
+          (increase(prometheus_notifications_errors_total{job="blog-prometheus"}[10m]) > 0)
+          or (increase(prometheus_notifications_dropped_total{job="blog-prometheus"}[10m]) > 0)
+          or (prometheus_notifications_alertmanagers_discovered{job="blog-prometheus"} == 0)
+          or (increase(alertmanager_notifications_failed_total{job="blog-alertmanager"}[10m]) > 0)
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: '告警发送异常，请检查 Alertmanager 和通知接收端'
+      - alert: BlogMonitoringReloadFailed
+        expr: |
+          (prometheus_config_last_reload_successful{job="blog-prometheus"} == 0)
+          or (alertmanager_config_last_reload_successful{job="blog-alertmanager"} == 0)
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.job }} 配置重新加载失败，仍在使用上一版配置'
+      - alert: BlogMonitoringRulesFailed
+        expr: |
+          (increase(prometheus_rule_evaluation_failures_total{job="blog-prometheus"}[10m]) > 0)
+          or (increase(prometheus_rule_group_iterations_missed_total{job="blog-prometheus"}[10m]) >= 3)
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: 'Prometheus 规则组 {{ $labels.rule_group }} 计算失败或多次错过执行时间'

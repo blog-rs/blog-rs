@@ -124,7 +124,9 @@ impl ArticleService {
         slug: &str,
         input: EditArticleInput,
     ) -> Result<repo::articles::ArticleRow, ArticleError> {
-        if let Some(new_slug) = &input.slug {
+        if let Some(new_slug) = &input.slug
+            && new_slug != slug
+        {
             validate_slug(new_slug)?;
         }
         let mut tx = self

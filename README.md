@@ -15,9 +15,9 @@
   - 前端提供中英文 `canonical` / `hreflang`、Open Graph / Twitter Card、文章直达服务端元数据注入、实时双语 RSS 与分片 Sitemap 及精细化 `robots.txt`；
   - 后端独立返回 `GET /robots.txt`（`Disallow: /`），除经前端代理的公开 RSS/Sitemap 外所有响应均注入 `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex`，且生产环境默认隐藏 `/openapi.json`。
 - **统一防爬、防盗链与防 Exploit**：
-  - 前端 `robots.txt` 对 Anthropic 爬虫声明全站禁止抓取；网关与后端同时内置 [Anthropic 官方爬虫 IP 列表](https://claude.com/crawling/bots.json)（`ClaudeBot`、`Claude-SearchBot`、`Claude-User`）访问黑名单，并按 User-Agent 与客户端 IP 双重拦截，黑名单 IP 访问全站任意路径直接返回 403。详见[前端说明](frontend/README.md)。
-  - 网关层拦截常见漏洞扫描器与恶意爬虫/AI 抓取 UA（同时放行 Googlebot/Bingbot/Baiduspider 等主流搜索引擎），实施按 IP 分级限流、图片/字体/媒体 Referer 防盗链、路径遍历与扫描探测路径拦截，并注入严格 CSP（零内联脚本/样式）、`Permissions-Policy`、`COOP`/`CORP` 与 HTTPS HSTS；
-  - 后端层实施 `exploit_guard`、`browser_guard`（`Origin`/`Referer`/`Sec-Fetch-Site` 校验）、`HttpOnly + SameSite=Strict` Cookie 会话、`X-CSRF-Token` 服务端绑定双提交、`session_version` 即时会话吊销、TOTP 两步验证、媒体防盗链与沙箱响应头、按用户 JSONB 位掩码权限（无权限统一返回 404 防枚举）。
+  - 前端 `robots.txt` 对 Anthropic 爬虫声明全站禁止抓取。网关与后端同时内置 [Anthropic 官方爬虫 IP 列表](https://claude.com/crawling/bots.json)（`ClaudeBot`、`Claude-SearchBot`、`Claude-User`）访问黑名单，并按 User-Agent 与客户端 IP 双重拦截，黑名单 IP 访问全站任意路径直接返回 403。详见[前端说明](frontend/README.md)。
+  - 网关层按黑名单拦截常见漏洞扫描器与恶意爬虫/AI 抓取 UA（不对搜索引擎做白名单放行），实施按 IP 分级限流、图片/字体/媒体 Referer 防盗链、路径遍历与扫描探测路径拦截，并注入严格 CSP（零内联脚本/样式）、`Permissions-Policy`、`COOP`/`CORP` 与 HTTPS HSTS；
+  - 后端层实施 `exploit_guard`、`browser_guard`（`Origin`/`Referer`/`Sec-Fetch-Site` 校验）、`HttpOnly + SameSite=Strict` Cookie 会话（`Secure` 开启时用 `__Host-` / `__Secure-` 前缀）、`X-CSRF-Token` 服务端绑定双提交、`session_version` 即时会话吊销、TOTP 两步验证、媒体防盗链与沙箱响应头、按用户 JSONB 位掩码权限（无权限统一返回 404 防枚举）。
 
 ## 快速部署
 
@@ -69,6 +69,30 @@ python3 scripts/helm_setup.py blog blog owner owner@example.org
 ```
 
 默认启用 `NetworkPolicy` 隔离后端、PostgreSQL 与 Valkey，仅开放前端 Ingress/Envoy Gateway 入口。详见 [charts/blog/README.md](https://github.com/blog-rs/helm-charts/blob/dev/charts/blog/README.md)。
+
+## Prometheus 监控与依赖生命周期
+
+默认关闭后端和网关的独立指标监听，业务端口不提供 `/metrics`。启用[监控配置](monitoring/README.md)后，后端将 PostgreSQL 和 Valkey 或 Redis 的生命周期快照推送给 Pushgateway。Prometheus 负责告警判定，Alertmanager 负责分组和通知。后台已移除告警入口，历史 EOL 记录保留在数据库归档中。
+
+可选的 [Compose 监控配置](compose.monitoring.yaml)只在本机回环地址开放 Grafana，关闭遥测。监控覆盖请求耗时与错误率、依赖探测、连接池、鉴权失败、访客和 CI 的独立限流、审计与后台任务。外部通知接收端需由部署方配置。
+
+## 自动构建的独立读取配额
+
+普通访客和已登录的 `root` 继续使用原来的 IP 配额。公开文章、分类、页面在后端共享每个 IP 每分钟 240 次读取，一般写入每分钟 60 次。网关默认每个 IP 每分钟 300 次，文章等敏感路径另有 120 次上限。认证、注册、媒体和阅读计数仍有单独的限制，详见 [API 限流表](backend/docs/API.md#18-rate-limiting)。
+
+需要频繁构建时，可给受信任的 CI 作业分配独立的公开内容读取配额。可以在受保护的终端生成凭证，下面的命令只输出摘要。
+
+```bash
+export BLOG_CI_TOKEN="$(openssl rand -hex 32)"
+printf '%s' "$BLOG_CI_TOKEN" | shasum -a 256 | cut -d ' ' -f 1
+```
+
+1. 在构建平台的密钥管理器保存 `BLOG_CI_TOKEN` 的原值。只给抓取站点设置、空站检查和静态构建步骤提供它。构建时显式配置 `BLOG_API_ORIGIN`，使用 HTTPS。本机回环地址可使用 HTTP。
+2. 把上面输出的 64 位小写摘要写入网关和后端的 `BLOG_CI_TOKEN_SHA256`。Compose 可在部署端的 `.env` 中配置摘要。Helm 对应 `ciReads.tokenSha256`。两端要同步更新和重启。
+3. `BLOG_CI_READS_PER_MINUTE` 默认 1200，可选范围 1 到 60000。Helm 对应 `ciReads.perMinute`。所有使用同一凭证的任务共享后端 Valkey 计数，每个网关进程也执行该配额。给并行构建和预检留出余量。
+4. 生成和保存完成后，在终端执行 `unset BLOG_CI_TOKEN`。轮换时同步替换密钥和摘要。清空服务端摘要可关闭独立配额，同时移除构建端令牌，让构建恢复普通匿名读取。
+
+凭证只适用于无会话的公开 GET，不提供管理员权限。携带 Cookie、Authorization 或越出允许路径的请求会被拒绝。无效凭证返回 403，超限返回 429。构建会遵守 `Retry-After`，最多重试两次，单次等待上限为 65 秒。网关的请求路径检查和爬虫拦截仍然生效。原值不得放入镜像参数、部署清单、URL 或浏览器变量。
 
 ## 本地开发与文档索引
 

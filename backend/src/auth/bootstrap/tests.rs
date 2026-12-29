@@ -107,6 +107,12 @@ fn complete_invalidates_token_and_removes_file() {
     assert!(!store.verify(&token), "完成后令牌必须永久失效");
     assert!(store.current().is_none());
 
+    assert!(
+        store.rotate().is_err(),
+        "a late tick must not issue a fresh token"
+    );
+    assert!(!store.token_file().exists());
+
     // 重复 complete 是幂等的（文件已不在）
     assert!(store.complete().is_ok());
 

@@ -54,7 +54,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Alerts"
+            "description": "Non-EOL alerts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paged_AlertData"
+                }
+              }
+            }
           }
         }
       }
@@ -64,7 +71,7 @@
         "tags": [
           "alerts"
         ],
-        "summary": "Acknowledge an alert",
+        "summary": "Acknowledge a non-EOL alert",
         "operationId": "ack_alert",
         "parameters": [
           {
@@ -96,7 +103,14 @@
         },
         "responses": {
           "200": {
-            "description": "Acknowledged"
+            "description": "Acknowledged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Acknowledgment"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation failed"
@@ -174,7 +188,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Page of article summaries without Markdown"
+            "description": "Page of article summaries without Markdown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paged_ArticleSummary"
+                }
+              }
+            }
           }
         }
       },
@@ -210,7 +231,14 @@
         },
         "responses": {
           "201": {
-            "description": "Created"
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ArticleDetail"
+                }
+              }
+            }
           },
           "409": {
             "description": "Idempotency key or slug conflict"
@@ -239,7 +267,24 @@
         ],
         "responses": {
           "200": {
-            "description": "Bookmarked"
+            "description": "Bookmarked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_BookmarkResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Article not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -263,7 +308,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Removed"
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_BookmarkResult"
+                }
+              }
+            }
           }
         }
       }
@@ -289,7 +341,24 @@
         ],
         "responses": {
           "200": {
-            "description": "Liked"
+            "description": "Liked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LikeResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Article not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -313,7 +382,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Removed"
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LikeResult"
+                }
+              }
+            }
           }
         }
       }
@@ -349,10 +425,24 @@
         },
         "responses": {
           "200": {
-            "description": "Status transitioned"
+            "description": "Status transitioned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ArticleTransition"
+                }
+              }
+            }
           },
           "409": {
-            "description": "Invalid state transition"
+            "description": "Invalid state transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation failed"
@@ -380,7 +470,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Article"
+            "description": "Article",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ArticleDetail"
+                }
+              }
+            }
           },
           "301": {
             "description": "Slug moved"
@@ -409,7 +506,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Deleted"
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Deleted"
+                }
+              }
+            }
           }
         }
       },
@@ -442,7 +546,14 @@
         },
         "responses": {
           "200": {
-            "description": "Updated"
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ArticleDetail"
+                }
+              }
+            }
           }
         }
       }
@@ -484,7 +595,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Comments"
+            "description": "Comments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paged_CommentData"
+                }
+              }
+            }
           }
         }
       },
@@ -529,7 +647,14 @@
         },
         "responses": {
           "201": {
-            "description": "Created"
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_CommentData"
+                }
+              }
+            }
           },
           "409": {
             "description": "Idempotency key conflict"
@@ -557,7 +682,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Recorded view"
+            "description": "Recorded view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ViewCount"
+                }
+              }
+            }
           },
           "404": {
             "description": "No public article"
@@ -652,7 +784,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Audit log"
+            "description": "Audit log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paged_AuditRecord"
+                }
+              }
+            }
           }
         }
       }
@@ -664,9 +803,26 @@
         ],
         "summary": "`POST /api/v1/auth/2fa/challenges`",
         "operationId": "challenge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Session established"
+            "description": "Session established",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LoginData"
+                }
+              }
+            }
           }
         }
       }
@@ -680,7 +836,14 @@
         "operationId": "send_email_code",
         "responses": {
           "200": {
-            "description": "Sent"
+            "description": "Sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Sent"
+                }
+              }
+            }
           }
         }
       }
@@ -705,7 +868,14 @@
         },
         "responses": {
           "200": {
-            "description": "Regenerated"
+            "description": "Regenerated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_RecoveryCodes"
+                }
+              }
+            }
           }
         }
       }
@@ -717,9 +887,26 @@
         ],
         "summary": "`PUT /api/v1/auth/2fa/totp`",
         "operationId": "enable_totp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Enabled"
+            "description": "Enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_RecoveryCodes"
+                }
+              }
+            }
           }
         }
       },
@@ -731,7 +918,14 @@
         "operationId": "setup_totp",
         "responses": {
           "200": {
-            "description": "Pending TOTP secret"
+            "description": "Pending TOTP secret",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_TotpEnrollment"
+                }
+              }
+            }
           }
         }
       },
@@ -754,7 +948,14 @@
         },
         "responses": {
           "200": {
-            "description": "Disabled"
+            "description": "Disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_FactorResult"
+                }
+              }
+            }
           }
         }
       }
@@ -766,9 +967,26 @@
         ],
         "summary": "`PUT /api/v1/auth/email-verifications`",
         "operationId": "verify_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Verified"
+            "description": "Verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Verified"
+                }
+              }
+            }
           }
         }
       },
@@ -780,7 +998,14 @@
         "operationId": "resend_verification",
         "responses": {
           "200": {
-            "description": "Sent"
+            "description": "Sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Sent"
+                }
+              }
+            }
           }
         }
       }
@@ -791,7 +1016,7 @@
           "auth"
         ],
         "summary": "Create a session (log in)",
-        "description": "Verifies credentials and establishes a session. On success three cookies are set: `access_token` and `refresh_token` (HttpOnly) plus `csrf_token` (readable by the frontend). A failed login always returns the same response whether or not the account exists, so accounts cannot be enumerated. Forced two-factor enrollment is decided by the configured policy and the account's admin flag, not by its group label.",
+        "description": "Verifies credentials and establishes a session. On success three cookies are set: `access_token` and `refresh_token` (HttpOnly) plus `csrf_token` (readable by the frontend); when cookies are `Secure` (everything outside dev mode) the names carry the `__Host-` / `__Secure-` prefixes, see API.md section 1.4. A failed login always returns the same response whether or not the account exists, so accounts cannot be enumerated. Forced two-factor enrollment is decided by the configured policy and the account's admin flag, not by its group label.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -825,7 +1050,7 @@
             }
           },
           "403": {
-            "description": "Account disabled",
+            "description": "Account banned",
             "content": {
               "application/json": {
                 "schema": {
@@ -950,7 +1175,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Categories"
+            "description": "Categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paged_CategoryData"
+                }
+              }
+            }
           }
         }
       },
@@ -960,9 +1192,26 @@
         ],
         "summary": "`POST /api/v1/categories`",
         "operationId": "create_category",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
-            "description": "Created"
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_CategoryData"
+                }
+              }
+            }
           }
         }
       }
@@ -987,7 +1236,24 @@
         ],
         "responses": {
           "200": {
-            "description": "Category"
+            "description": "Category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_CategoryData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -1011,7 +1277,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Deleted"
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Deleted"
+                }
+              }
+            }
           }
         }
       },
@@ -1033,9 +1306,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Updated"
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_CategoryData"
+                }
+              }
+            }
           }
         }
       }
@@ -1077,7 +1367,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Comments"
+            "description": "Comments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paged_CommentData"
+                }
+              }
+            }
           }
         }
       }
@@ -1103,7 +1400,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Deleted"
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Deleted"
+                }
+              }
+            }
           }
         }
       },
@@ -1137,7 +1441,14 @@
         },
         "responses": {
           "200": {
-            "description": "Updated"
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_CommentTransition"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation failed"
@@ -1184,7 +1495,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Media"
+            "description": "Media",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paged_MediaData"
+                }
+              }
+            }
           }
         }
       },
@@ -1194,9 +1512,26 @@
         ],
         "summary": "`POST /api/v1/media`",
         "operationId": "upload_media",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadForm"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
-            "description": "Uploaded"
+            "description": "Uploaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MediaData"
+                }
+              }
+            }
           }
         }
       }
@@ -1222,7 +1557,34 @@
         ],
         "responses": {
           "200": {
-            "description": "Image bytes"
+            "description": "Image bytes",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageBytes"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageBytes"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageBytes"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageBytes"
+                }
+              },
+              "image/avif": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageBytes"
+                }
+              }
+            }
           }
         }
       },
@@ -1246,7 +1608,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Deleted"
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Deleted"
+                }
+              }
+            }
           }
         }
       }
@@ -1287,7 +1656,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Pages"
+            "description": "Pages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paged_PageData"
+                }
+              }
+            }
           }
         }
       },
@@ -1297,9 +1673,26 @@
         ],
         "summary": "`POST /api/v1/pages`",
         "operationId": "create_page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
-            "description": "Created"
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PageData"
+                }
+              }
+            }
           }
         }
       }
@@ -1324,7 +1717,27 @@
         ],
         "responses": {
           "200": {
-            "description": "Page"
+            "description": "Page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PageData"
+                }
+              }
+            }
+          },
+          "301": {
+            "description": "Published page moved"
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -1347,7 +1760,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Deleted"
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Deleted"
+                }
+              }
+            }
           }
         }
       },
@@ -1368,9 +1788,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Updated"
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PageData"
+                }
+              }
+            }
           }
         }
       }
@@ -1384,7 +1821,14 @@
         "operationId": "get_settings",
         "responses": {
           "200": {
-            "description": "Settings"
+            "description": "Settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SettingsData"
+                }
+              }
+            }
           }
         }
       },
@@ -1394,9 +1838,26 @@
         ],
         "summary": "`PATCH /api/v1/settings`",
         "operationId": "patch_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Updated"
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SettingsData"
+                }
+              }
+            }
           }
         }
       }
@@ -1546,7 +2007,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Users"
+            "description": "Users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paged_ManagedUser"
+                }
+              }
+            }
           }
         }
       },
@@ -1556,9 +2024,26 @@
         ],
         "summary": "`POST /api/v1/users`",
         "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
-            "description": "Registered"
+            "description": "Registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Registered"
+                }
+              }
+            }
           }
         }
       }
@@ -1569,7 +2054,7 @@
           "users"
         ],
         "summary": "Current user",
-        "description": "Returns the authenticated user together with the resolved permission list and the session count.",
+        "description": "Returns the authenticated user together with the `group` label, the `is_admin` flag and the content permission matrix (`permissions`).",
         "operationId": "me",
         "responses": {
           "200": {
@@ -1600,9 +2085,26 @@
         ],
         "summary": "`PATCH /api/v1/users/me`",
         "operationId": "patch_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Updated"
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ManagedUser"
+                }
+              }
+            }
           }
         }
       }
@@ -1637,7 +2139,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Bookmarked article IDs"
+            "description": "Bookmarked article IDs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkIds"
+                }
+              }
+            }
           },
           "422": {
             "description": "Invalid cursor or page size",
@@ -1672,7 +2181,14 @@
         },
         "responses": {
           "200": {
-            "description": "Changed"
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PasswordChanged"
+                }
+              }
+            }
           }
         }
       }
@@ -1698,7 +2214,14 @@
         ],
         "responses": {
           "200": {
-            "description": "User"
+            "description": "User",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ManagedUser"
+                }
+              }
+            }
           }
         }
       },
@@ -1722,7 +2245,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Deleted"
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Deleted"
+                }
+              }
+            }
           }
         }
       },
@@ -1744,9 +2274,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Updated"
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ManagedUser"
+                }
+              }
+            }
           }
         }
       }
@@ -1770,9 +2317,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Updated"
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminResult"
+                }
+              }
+            }
           }
         }
       }
@@ -1796,9 +2360,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BanBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Banned"
+            "description": "Banned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ManagedUser"
+                }
+              }
+            }
           }
         }
       },
@@ -1822,7 +2403,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Unbanned"
+            "description": "Unbanned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ManagedUser"
+                }
+              }
+            }
           }
         }
       }
@@ -1846,9 +2434,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Updated"
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_GroupResult"
+                }
+              }
+            }
           }
         }
       }
@@ -1872,9 +2477,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermissionsBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Replaced"
+            "description": "Replaced",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PermissionsResult"
+                }
+              }
+            }
           }
         }
       }
@@ -1915,48 +2537,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponse_HealthData"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/metrics": {
-      "get": {
-        "tags": [
-          "ops"
-        ],
-        "summary": "Prometheus metrics",
-        "description": "Prometheus text exposition format. When a metrics token is configured, the `X-Metrics-Token` header is required.",
-        "operationId": "metrics",
-        "parameters": [
-          {
-            "name": "X-Metrics-Token",
-            "in": "header",
-            "description": "Metrics access token",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Metrics in Prometheus text format",
-            "content": {
-              "text/plain": {}
-            }
-          },
-          "401": {
-            "description": "Missing or invalid metrics token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2073,12 +2653,565 @@
   },
   "components": {
     "schemas": {
+      "Acknowledgment": {
+        "type": "object",
+        "required": [
+          "id",
+          "acknowledged"
+        ],
+        "properties": {
+          "acknowledged": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminBody": {
+        "type": "object",
+        "description": "Requested administrator status for a user.",
+        "required": [
+          "is_admin"
+        ],
+        "properties": {
+          "is_admin": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AdminResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "is_admin"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_admin": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AlertData": {
+        "type": "object",
+        "required": [
+          "id",
+          "severity",
+          "kind",
+          "subject",
+          "message",
+          "details",
+          "created_at",
+          "acknowledged_at",
+          "acknowledged_by"
+        ],
+        "properties": {
+          "acknowledged_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "acknowledged_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acknowledged_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "details": {},
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "AlertPatchBody": {
         "type": "object",
         "properties": {
           "acknowledged": {
             "type": "boolean",
             "description": "Set to `true` to acknowledge the alert."
+          }
+        }
+      },
+      "ApiResponse_Acknowledgment": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "acknowledged"
+            ],
+            "properties": {
+              "acknowledged": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_AdminResult": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "is_admin"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "is_admin": {
+                "type": "boolean"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_ArticleDetail": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ArticleSummary"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "content_md"
+                ],
+                "properties": {
+                  "can_edit": {
+                    "type": "boolean",
+                    "description": "Included on GET for the current viewer."
+                  },
+                  "content_md": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_ArticleTransition": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "publish_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "Set on a successful scheduling request."
+              },
+              "publish_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "$ref": "#/components/schemas/ArticleState"
+              },
+              "timezone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_BookmarkResult": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "article_id",
+              "bookmarked"
+            ],
+            "properties": {
+              "article_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "bookmarked": {
+                "type": "boolean"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_CategoryData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "slug",
+              "name",
+              "description",
+              "parent_id",
+              "article_count",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "article_count": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "created_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "parent_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_CommentData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "article_id",
+              "parent_id",
+              "depth",
+              "content_md",
+              "status",
+              "author",
+              "created_at"
+            ],
+            "properties": {
+              "article_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "author": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AuthorRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "content_md": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "created_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "depth": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "parent_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "status": {
+                "$ref": "#/components/schemas/CommentState"
+              },
+              "timezone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_CommentTransition": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "$ref": "#/components/schemas/CommentState"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_Deleted": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "deleted"
+            ],
+            "properties": {
+              "deleted": {
+                "type": "boolean"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_FactorResult": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "enabled"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_GroupResult": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "group"
+            ],
+            "properties": {
+              "group": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
           }
         }
       },
@@ -2104,6 +3237,42 @@
             }
           },
           "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_LikeResult": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "article_id",
+              "liked",
+              "like_count"
+            ],
+            "properties": {
+              "article_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "like_count": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "liked": {
+                "type": "boolean"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
             "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
           }
         }
@@ -2172,6 +3341,7 @@
             }
           },
           "meta": {
+            "type": "object",
             "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
           }
         }
@@ -2199,6 +3369,361 @@
             }
           },
           "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_ManagedUser": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "username",
+              "email",
+              "display_name",
+              "avatar_url",
+              "bio",
+              "group",
+              "is_admin",
+              "status",
+              "ban",
+              "timezone",
+              "permissions",
+              "email_verified_at",
+              "last_login_at",
+              "created_at"
+            ],
+            "properties": {
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ban": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BanInfo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bio": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "created_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "email_verified_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "email_verified_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "group": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "is_admin": {
+                "type": "boolean"
+              },
+              "last_login_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "last_login_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "permissions": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PermissionMatrix",
+                    "description": "Null in the list. Present on user details and updates."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "render_timezone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              },
+              "username": {
+                "type": "string"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_MediaData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "url",
+              "mime",
+              "size_bytes",
+              "width",
+              "height",
+              "uploaded_by",
+              "created_at"
+            ],
+            "properties": {
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "created_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "height": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "mime": {
+                "type": "string"
+              },
+              "size_bytes": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "timezone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "uploaded_by": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "url": {
+                "type": "string"
+              },
+              "width": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_PageData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "slug",
+              "title",
+              "content_md",
+              "status",
+              "author",
+              "published_at",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "author": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AuthorRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "content_md": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "created_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "published_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "published_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "slug": {
+                "type": "string"
+              },
+              "status": {
+                "$ref": "#/components/schemas/PageState"
+              },
+              "timezone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at_local": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_PasswordChanged": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "changed"
+            ],
+            "properties": {
+              "changed": {
+                "type": "boolean"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_PermissionsResult": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "permissions"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "permissions": {
+                "$ref": "#/components/schemas/PermissionMatrix"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
             "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
           }
         }
@@ -2237,6 +3762,174 @@
             }
           },
           "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_RecoveryCodes": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "recovery_codes"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "recovery_codes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_Registered": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "user_id",
+              "group",
+              "email_verification_required"
+            ],
+            "properties": {
+              "email_verification_required": {
+                "type": "boolean"
+              },
+              "group": {
+                "type": "string"
+              },
+              "user_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_Sent": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "sent"
+            ],
+            "properties": {
+              "sent": {
+                "type": "boolean"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_SettingsData": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Public settings. Administrator-only keys may also be returned.",
+            "required": [
+              "site.title",
+              "site.description",
+              "site.base_url",
+              "site.default_timezone",
+              "content.default_page_size",
+              "content.max_page_size",
+              "content.post_requires_approval",
+              "comment.moderation_enabled",
+              "registration.enabled",
+              "registration.default_group",
+              "registration.require_email_verification",
+              "csp.extra_directives"
+            ],
+            "properties": {
+              "comment.moderation_enabled": {
+                "type": "boolean"
+              },
+              "content.default_page_size": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "content.max_page_size": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "content.post_requires_approval": {
+                "type": "boolean"
+              },
+              "csp.extra_directives": {},
+              "registration.default_group": {
+                "type": "string"
+              },
+              "registration.enabled": {
+                "type": "boolean"
+              },
+              "registration.require_email_verification": {
+                "type": "boolean"
+              },
+              "security.site_url_managed": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "site.base_url": {
+                "type": "string"
+              },
+              "site.default_timezone": {
+                "type": "string"
+              },
+              "site.description": {
+                "type": "string"
+              },
+              "site.title": {
+                "type": "string"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
             "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
           }
         }
@@ -2274,6 +3967,7 @@
             }
           },
           "meta": {
+            "type": "object",
             "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
           }
         }
@@ -2305,6 +3999,44 @@
             }
           },
           "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_TotpEnrollment": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "secret",
+              "otpauth_uri",
+              "account",
+              "issuer"
+            ],
+            "properties": {
+              "account": {
+                "type": "string"
+              },
+              "issuer": {
+                "type": "string"
+              },
+              "otpauth_uri": {
+                "type": "string"
+              },
+              "secret": {
+                "type": "string"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
             "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
           }
         }
@@ -2393,7 +4125,7 @@
               },
               "status": {
                 "type": "string",
-                "description": "Account status: `active` or `disabled`."
+                "description": "Account status: `active` or `banned`."
               },
               "timezone": {
                 "type": "string",
@@ -2417,6 +4149,58 @@
             }
           },
           "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_Verified": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "verified"
+            ],
+            "properties": {
+              "verified": {
+                "type": "boolean"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
+          }
+        }
+      },
+      "ApiResponse_ViewCount": {
+        "type": "object",
+        "description": "统一的成功响应包装：`{ \"data\": ..., \"meta\": {...} }`。\n\n同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构\n来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。\n\n字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "view_count"
+            ],
+            "properties": {
+              "view_count": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
             "description": "Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check."
           }
         }
@@ -2473,6 +4257,28 @@
           }
         }
       },
+      "ArticleDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ArticleSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "content_md"
+            ],
+            "properties": {
+              "can_edit": {
+                "type": "boolean",
+                "description": "Included on GET for the current viewer."
+              },
+              "content_md": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
       "ArticlePatch": {
         "type": "object",
         "properties": {
@@ -2527,12 +4333,29 @@
           }
         }
       },
+      "ArticleState": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "pending",
+          "scheduled",
+          "published",
+          "archived"
+        ]
+      },
       "ArticleStatusBody": {
         "type": "object",
         "required": [
           "status"
         ],
         "properties": {
+          "expected_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For review actions, only act if this is still the current state.\nA stale review receives 409 without a successful audit event."
+          },
           "publish_at": {
             "type": [
               "string",
@@ -2546,6 +4369,510 @@
             "description": "Target lifecycle state: `published`, `archived`, `scheduled`, `approved`, or `rejected`."
           }
         }
+      },
+      "ArticleSummary": {
+        "type": "object",
+        "description": "List items contain no Markdown or per-caller edit capability.",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "summary",
+          "reading_minutes",
+          "locale",
+          "status",
+          "category",
+          "author",
+          "view_count",
+          "allow_comment",
+          "require_comment_approval",
+          "published_at",
+          "publish_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "allow_comment": {
+            "type": "boolean"
+          },
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuthorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CategoryRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locale": {
+            "$ref": "#/components/schemas/ContentLanguage"
+          },
+          "publish_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "publish_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "published_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reading_minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "require_comment_approval": {
+            "$ref": "#/components/schemas/CommentApproval"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ArticleState"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "view_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ArticleTransition": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "publish_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Set on a successful scheduling request."
+          },
+          "publish_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ArticleState"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AuditRecord": {
+        "type": "object",
+        "required": [
+          "id",
+          "actor_id",
+          "action",
+          "target_type",
+          "target_id",
+          "before",
+          "after",
+          "ip",
+          "request_id",
+          "created_at"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "after": {},
+          "before": {},
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_type": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AuthorRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "display_name"
+        ],
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "BanBody": {
+        "type": "object",
+        "description": "Optional reason and expiry for an account ban.",
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "BanInfo": {
+        "type": "object",
+        "required": [
+          "id",
+          "reason",
+          "banned_at",
+          "banned_until"
+        ],
+        "properties": {
+          "banned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "banned_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BookmarkIds": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "BookmarkResult": {
+        "type": "object",
+        "required": [
+          "article_id",
+          "bookmarked"
+        ],
+        "properties": {
+          "article_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookmarked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CategoryBody": {
+        "type": "object",
+        "description": "Category details and optional parent category.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CategoryData": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "description",
+          "parent_id",
+          "article_count",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "article_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CategoryRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "ChallengeBody": {
+        "type": "object",
+        "description": "Proof of a second factor for a pending sign-in.",
+        "required": [
+          "method",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code."
+          },
+          "method": {
+            "type": "string",
+            "description": "`totp`, `email` or `recovery_code`."
+          },
+          "trust_device": {
+            "type": "boolean",
+            "description": "Ignored. Trusted devices are not stored."
+          }
+        }
+      },
+      "CodeBody": {
+        "type": "object",
+        "description": "One-time code that confirms enrollment of a pending TOTP secret.",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "One-time code."
+          }
+        }
+      },
+      "CommentApproval": {
+        "type": "string",
+        "enum": [
+          "inherit",
+          "required",
+          "not_required"
+        ]
       },
       "CommentBody": {
         "type": "object",
@@ -2565,6 +4892,72 @@
           }
         }
       },
+      "CommentData": {
+        "type": "object",
+        "required": [
+          "id",
+          "article_id",
+          "parent_id",
+          "depth",
+          "content_md",
+          "status",
+          "author",
+          "created_at"
+        ],
+        "properties": {
+          "article_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuthorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentState"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "CommentModerationBody": {
         "type": "object",
         "required": [
@@ -2574,6 +4967,48 @@
           "status": {
             "type": "string",
             "description": "Target moderation state: `visible` (approved) or `rejected`."
+          }
+        }
+      },
+      "CommentState": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "visible",
+          "rejected"
+        ]
+      },
+      "CommentTransition": {
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentState"
+          }
+        }
+      },
+      "ContentLanguage": {
+        "type": "string",
+        "enum": [
+          "zh-CN",
+          "en"
+        ]
+      },
+      "Deleted": {
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
           }
         }
       },
@@ -2620,6 +5055,17 @@
           }
         }
       },
+      "FactorResult": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "FieldError": {
         "type": "object",
         "description": "字段级校验错误。",
@@ -2638,6 +5084,34 @@
           }
         }
       },
+      "GroupBody": {
+        "type": "object",
+        "description": "Requested membership group for a user.",
+        "required": [
+          "group"
+        ],
+        "properties": {
+          "group": {
+            "type": "string"
+          }
+        }
+      },
+      "GroupResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "group"
+        ],
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "HealthData": {
         "type": "object",
         "description": "`data` payload of `GET /healthz`.",
@@ -2648,6 +5122,31 @@
           "status": {
             "type": "string",
             "description": "Always `ok`."
+          }
+        }
+      },
+      "ImageBytes": {
+        "type": "string",
+        "format": "binary"
+      },
+      "LikeResult": {
+        "type": "object",
+        "required": [
+          "article_id",
+          "liked",
+          "like_count"
+        ],
+        "properties": {
+          "article_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "like_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "liked": {
+            "type": "boolean"
           }
         }
       },
@@ -2747,6 +5246,1103 @@
           }
         }
       },
+      "ManagedUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "email",
+          "display_name",
+          "avatar_url",
+          "bio",
+          "group",
+          "is_admin",
+          "status",
+          "ban",
+          "timezone",
+          "permissions",
+          "email_verified_at",
+          "last_login_at",
+          "created_at"
+        ],
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ban": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BanInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bio": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "email_verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "email_verified_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "group": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_admin": {
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_login_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permissions": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PermissionMatrix",
+                "description": "Null in the list. Present on user details and updates."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "render_timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "MediaData": {
+        "type": "object",
+        "required": [
+          "id",
+          "url",
+          "mime",
+          "size_bytes",
+          "width",
+          "height",
+          "uploaded_by",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "uploaded_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PageBody": {
+        "type": "object",
+        "description": "Page content and optional publishing settings.",
+        "required": [
+          "title",
+          "content_md"
+        ],
+        "properties": {
+          "content_md": {
+            "type": "string"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PageData": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "content_md",
+          "status",
+          "author",
+          "published_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuthorRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "published_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PageState"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at_local": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PageMeta": {
+        "type": "object",
+        "required": [
+          "page_size",
+          "next_cursor",
+          "has_more"
+        ],
+        "properties": {
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opaque cursor, explicitly null on the last page."
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1
+          }
+        }
+      },
+      "PageState": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "published"
+        ]
+      },
+      "Paged_AlertData": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "severity",
+                "kind",
+                "subject",
+                "message",
+                "details",
+                "created_at",
+                "acknowledged_at",
+                "acknowledged_by"
+              ],
+              "properties": {
+                "acknowledged_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "acknowledged_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "acknowledged_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "created_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "details": {},
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "Paged_ArticleSummary": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "List items contain no Markdown or per-caller edit capability.",
+              "required": [
+                "id",
+                "slug",
+                "title",
+                "summary",
+                "reading_minutes",
+                "locale",
+                "status",
+                "category",
+                "author",
+                "view_count",
+                "allow_comment",
+                "require_comment_approval",
+                "published_at",
+                "publish_at",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "allow_comment": {
+                  "type": "boolean"
+                },
+                "author": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthorRef"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "category": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CategoryRef"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "created_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "locale": {
+                  "$ref": "#/components/schemas/ContentLanguage"
+                },
+                "publish_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "publish_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "published_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "published_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reading_minutes": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "require_comment_approval": {
+                  "$ref": "#/components/schemas/CommentApproval"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/ArticleState"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "timezone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updated_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "view_count": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "Paged_AuditRecord": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "actor_id",
+                "action",
+                "target_type",
+                "target_id",
+                "before",
+                "after",
+                "ip",
+                "request_id",
+                "created_at"
+              ],
+              "properties": {
+                "action": {
+                  "type": "string"
+                },
+                "actor_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "after": {},
+                "before": {},
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "created_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "ip": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "request_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_type": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "Paged_CategoryData": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "slug",
+                "name",
+                "description",
+                "parent_id",
+                "article_count",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "article_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "created_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updated_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "Paged_CommentData": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "article_id",
+                "parent_id",
+                "depth",
+                "content_md",
+                "status",
+                "author",
+                "created_at"
+              ],
+              "properties": {
+                "article_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "author": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthorRef"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "content_md": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "created_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "depth": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "parent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/CommentState"
+                },
+                "timezone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "Paged_ManagedUser": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "username",
+                "email",
+                "display_name",
+                "avatar_url",
+                "bio",
+                "group",
+                "is_admin",
+                "status",
+                "ban",
+                "timezone",
+                "permissions",
+                "email_verified_at",
+                "last_login_at",
+                "created_at"
+              ],
+              "properties": {
+                "avatar_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ban": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BanInfo"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bio": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "created_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "email_verified_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "email_verified_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "is_admin": {
+                  "type": "boolean"
+                },
+                "last_login_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "last_login_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "permissions": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PermissionMatrix",
+                      "description": "Null in the list. Present on user details and updates."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "render_timezone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "Paged_MediaData": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "url",
+                "mime",
+                "size_bytes",
+                "width",
+                "height",
+                "uploaded_by",
+                "created_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "created_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "height": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "mime": {
+                  "type": "string"
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "timezone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "uploaded_by": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "width": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "Paged_PageData": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "slug",
+                "title",
+                "content_md",
+                "status",
+                "author",
+                "published_at",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "author": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthorRef"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "content_md": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "created_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "published_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "published_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/PageState"
+                },
+                "timezone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updated_at_local": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
       "PasswordBody": {
         "type": "object",
         "required": [
@@ -2759,6 +6355,17 @@
           },
           "new_password": {
             "type": "string"
+          }
+        }
+      },
+      "PasswordChanged": {
+        "type": "object",
+        "required": [
+          "changed"
+        ],
+        "properties": {
+          "changed": {
+            "type": "boolean"
           }
         }
       },
@@ -2794,6 +6401,34 @@
           "post": {
             "$ref": "#/components/schemas/ScopedMask",
             "description": "Article permissions."
+          }
+        }
+      },
+      "PermissionsBody": {
+        "type": "object",
+        "description": "Replacement set of content permissions for a user.",
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "permissions": {
+            "$ref": "#/components/schemas/PermissionMatrix"
+          }
+        }
+      },
+      "PermissionsResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "permissions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/PermissionMatrix"
           }
         }
       },
@@ -2855,6 +6490,42 @@
           }
         }
       },
+      "ProfileBody": {
+        "type": "object",
+        "description": "Editable account profile fields.",
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "ReadinessData": {
         "type": "object",
         "description": "`data` payload of `GET /readyz`.",
@@ -2880,6 +6551,67 @@
           }
         }
       },
+      "RecoveryCodes": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "recovery_codes"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "recovery_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "description": "Credentials for a new local account.",
+        "required": [
+          "username",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address."
+          },
+          "password": {
+            "type": "string",
+            "description": "Password, at least 12 characters."
+          },
+          "username": {
+            "type": "string",
+            "description": "Username."
+          }
+        }
+      },
+      "Registered": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "group",
+          "email_verification_required"
+        ],
+        "properties": {
+          "email_verification_required": {
+            "type": "boolean"
+          },
+          "group": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "ScopedMask": {
         "type": "object",
         "description": "`own` / `other` 两个范围的十六进制掩码。",
@@ -2895,6 +6627,79 @@
           "own": {
             "type": "string",
             "description": "Mask for resources created by the user, one hex digit."
+          }
+        }
+      },
+      "Sent": {
+        "type": "object",
+        "required": [
+          "sent"
+        ],
+        "properties": {
+          "sent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SettingsData": {
+        "type": "object",
+        "description": "Public settings. Administrator-only keys may also be returned.",
+        "required": [
+          "site.title",
+          "site.description",
+          "site.base_url",
+          "site.default_timezone",
+          "content.default_page_size",
+          "content.max_page_size",
+          "content.post_requires_approval",
+          "comment.moderation_enabled",
+          "registration.enabled",
+          "registration.default_group",
+          "registration.require_email_verification",
+          "csp.extra_directives"
+        ],
+        "properties": {
+          "comment.moderation_enabled": {
+            "type": "boolean"
+          },
+          "content.default_page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "content.max_page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "content.post_requires_approval": {
+            "type": "boolean"
+          },
+          "csp.extra_directives": {},
+          "registration.default_group": {
+            "type": "string"
+          },
+          "registration.enabled": {
+            "type": "boolean"
+          },
+          "registration.require_email_verification": {
+            "type": "boolean"
+          },
+          "security.site_url_managed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "site.base_url": {
+            "type": "string"
+          },
+          "site.default_timezone": {
+            "type": "string"
+          },
+          "site.description": {
+            "type": "string"
+          },
+          "site.title": {
+            "type": "string"
           }
         }
       },
@@ -2968,6 +6773,29 @@
           }
         }
       },
+      "TotpEnrollment": {
+        "type": "object",
+        "required": [
+          "secret",
+          "otpauth_uri",
+          "account",
+          "issuer"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "otpauth_uri": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          }
+        }
+      },
       "TwoFactorState": {
         "type": "object",
         "description": "两步验证开关。",
@@ -2983,6 +6811,18 @@
           "totp_enabled": {
             "type": "boolean",
             "description": "TOTP 已确认。"
+          }
+        }
+      },
+      "UploadForm": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
           }
         }
       },
@@ -3062,7 +6902,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Account status: `active` or `disabled`."
+            "description": "Account status: `active` or `banned`."
           },
           "timezone": {
             "type": "string",
@@ -3084,13 +6924,49 @@
             "description": "Username."
           }
         }
+      },
+      "Verified": {
+        "type": "object",
+        "required": [
+          "verified"
+        ],
+        "properties": {
+          "verified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "VerifyEmailBody": {
+        "type": "object",
+        "description": "Token used to verify an email address.",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Single-use token from the email."
+          }
+        }
+      },
+      "ViewCount": {
+        "type": "object",
+        "required": [
+          "view_count"
+        ],
+        "properties": {
+          "view_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       }
     }
   },
   "tags": [
     {
       "name": "ops",
-      "description": "Operational endpoints: liveness, readiness and metrics"
+      "description": "Operational endpoints: liveness, readiness and robots policy"
     }
   ]
 }

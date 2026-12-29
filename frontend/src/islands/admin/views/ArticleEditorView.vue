@@ -85,6 +85,13 @@ async function loadCategories(): Promise<void> {
   }
 }
 
+function syncSlug(canonical: string): void {
+  slugInput.value = canonical;
+  if (canonical !== slug.value) {
+    navigate(adminHref('articles/edit', {slug: canonical}), {replace: true});
+  }
+}
+
 async function loadArticle(): Promise<void> {
   if (!slug.value) {
     return;
@@ -97,7 +104,7 @@ async function loadArticle(): Promise<void> {
     );
     title.value = article.title;
     language.value = contentLocale(article.locale);
-    slugInput.value = article.slug;
+    syncSlug(article.slug);
     summary.value = article.summary ?? '';
     contentMd.value = article.content_md;
     categoryId.value = article.category?.id ?? '';
@@ -166,6 +173,7 @@ async function save(): Promise<void> {
           body: buildBody(),
         },
       );
+      syncSlug(updated.slug);
       status.value = updated.status;
       articleId.value = updated.id;
       notify(t('admin.editor.saved'), 'success');
@@ -219,7 +227,10 @@ async function publishNow(): Promise<void> {
   try {
     await apiFetch(`/articles/${articleId.value}/status`, {
       method: 'PUT',
-      body: {status: status.value === 'pending' ? 'approved' : 'published'},
+      body:
+        status.value === 'pending'
+          ? {status: 'approved', expected_status: 'pending'}
+          : {status: 'published'},
     });
     notify(t('admin.articles.published'), 'success');
     await loadArticle();

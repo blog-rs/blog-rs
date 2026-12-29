@@ -53,6 +53,9 @@ fn slugify(title: &str) -> String {
     if out.is_empty() && !title.trim().is_empty() {
         return format!("post-{}", Uuid::new_v4().simple());
     }
+    if Uuid::parse_str(&out).is_ok() {
+        return format!("post-{out}");
+    }
     out
 }
 
@@ -83,12 +86,7 @@ async fn resolve_article<'e>(
     executor: impl sqlx::PgExecutor<'e>,
     key: &str,
 ) -> Result<Option<repo::articles::ArticleRow>, AppError> {
-    if let Ok(id) = Uuid::parse_str(key) {
-        return repo::articles::find_by_id(executor, id)
-            .await
-            .map_err(|e| AppError::Internal(anyhow::anyhow!(e)));
-    }
-    repo::articles::find_by_slug(executor, key)
+    repo::articles::find_by_key(executor, key)
         .await
         .map_err(|e| AppError::Internal(anyhow::anyhow!(e)))
 }

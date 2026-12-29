@@ -16,7 +16,7 @@ mod setup;
 mod tests;
 
 pub(crate) use registration::validate_registration;
-pub use registration::{MIN_PASSWORD_LEN, USERNAME_PATTERN_DESC};
+pub use registration::{MAX_PASSWORD_BYTES, MIN_PASSWORD_LEN, USERNAME_PATTERN_DESC};
 
 use std::{sync::Arc, time::Duration};
 
@@ -51,6 +51,13 @@ pub(crate) struct SetupOutcome {
 
 const PASSWORD_WORKERS: usize = 2;
 const LOGIN_WINDOW: Duration = Duration::from_secs(900);
+/// 同一账号在**同一来源 IP** 上允许的连续失败次数。
+const LOGIN_FAILURES_PER_SOURCE: i64 = 10;
+/// 同一账号在窗口内的总失败上限（挡住换 IP 的分布式撞库）。
+///
+/// 账号级上限刻意比来源级宽松：否则任何人只要知道用户名，
+/// 发 10 个错误密码就能把对方锁 15 分钟（定向拒绝服务）。
+const LOGIN_FAILURES_PER_ACCOUNT: i64 = 50;
 const CHALLENGE_TTL: Duration = Duration::from_secs(300);
 const CHALLENGE_ATTEMPTS: u8 = 5;
 
@@ -205,6 +212,12 @@ impl AuthService {
     /// # Errors
     /// 哈希串损坏时返回错误。
     pub async fn verify_password(&self, password: &str, hash: &str) -> Result<bool, AuthError> {
+        // 注册时密码最长 [`MAX_PASSWORD_BYTES`]，所以更长的输入不可能匹配任何已存哈希：
+        // 直接判否，不把任意长度的字节交给哈希算法。哈希是 CPU 密集的，
+        // 不设上限的话一个 3 MiB 的请求体就能占住一个密码工作线程。
+        if password.len() > MAX_PASSWORD_BYTES {
+            return Ok(false);
+        }
         let password = password.to_owned();
         let hash = hash.to_owned();
         self.password_work(move |hasher| hasher.verify(&password, &hash))
@@ -241,13 +254,14 @@ impl AuthService {
         .map_err(|error| AuthError::Internal(error.to_string()))
     }
 
-    async fn check_attempt_limit(&self, fail_key: &str) -> Result<(), AuthError> {
+    /// 读取失败计数，达到 `limit` 时拒绝。
+    async fn check_attempt_limit(&self, fail_key: &str, limit: i64) -> Result<(), AuthError> {
         if self
             .kv
             .get(fail_key)
             .await?
             .and_then(|count| count.parse::<i64>().ok())
-            .is_some_and(|count| count >= 10)
+            .is_some_and(|count| count >= limit)
         {
             return Err(AuthError::RateLimited);
         }

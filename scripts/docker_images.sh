@@ -63,7 +63,11 @@ build_docker_images() {
     --label "org.opencontainers.image.source=${source}" \
     --build-arg "CARGO_PROFILE_RELEASE_LTO=${lto}" \
     --build-arg "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=${codegen}" backend
-  docker build --pull --iidfile "${work}/frontend.id" \
+  local frontend_args=(--pull)
+  if [[ -n "${BLOG_CI_TOKEN:-}" && "${BLOG_DATA_SOURCE:-api}" == api ]]; then
+    frontend_args+=(--secret "id=blog_ci_token,env=BLOG_CI_TOKEN")
+  fi
+  docker build "${frontend_args[@]}" --iidfile "${work}/frontend.id" \
     --label "org.opencontainers.image.version=${version}" \
     --label "org.opencontainers.image.source=${source}" \
     --build-arg "BLOG_DATA_SOURCE=${BLOG_DATA_SOURCE:-api}" \

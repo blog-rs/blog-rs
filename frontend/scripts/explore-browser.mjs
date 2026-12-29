@@ -253,7 +253,8 @@ await page.getByText('仪表盘').first().waitFor({timeout: 15000});
 
 const xssSlug = `xss-probe-${Date.now().toString(36)}`;
 const csrf = decodeURIComponent(
-  (await context.cookies()).find(c => c.name === 'csrf_token')?.value ?? '',
+  (await context.cookies()).find(c => c.name.endsWith('csrf_token'))?.value ??
+    '',
 );
 const xssBody = [
   '# XSS 探针',
@@ -331,7 +332,6 @@ const sections = [
   ['用户', '/admin/users/'],
   ['角色', '/admin/roles/'],
   ['站点设置', '/admin/settings/'],
-  ['告警', '/admin/alerts/'],
   ['审计日志', '/admin/audit/'],
   ['个人资料', '/admin/profile/'],
 ];

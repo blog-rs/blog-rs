@@ -1,4 +1,5 @@
 use super::{media_dir, present_media};
+use crate::api::dto::responses as wire;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
 use crate::api::{handlers, image, json};
@@ -7,7 +8,7 @@ use crate::perm::Resource;
 use crate::repo;
 use crate::repo::catalog;
 use axum::body::Bytes;
-use axum::extract::State;
+use axum::extract::{FromRequest, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use sha2::{Digest, Sha256};
@@ -64,13 +65,21 @@ fn extract_file_part(body: &[u8], content_type: &str) -> Result<Vec<u8>, AppErro
 }
 
 /// `POST /api/v1/media`
-#[utoipa::path(post, path = "/api/v1/media", tag = "media", responses((status = 201, description = "Uploaded")))]
+#[utoipa::path(
+    post,
+    path = "/api/v1/media",
+    tag = "media",
+    request_body(content = wire::UploadForm, content_type = "multipart/form-data"),
+    responses((status = 201, description = "Uploaded", body = wire::ApiResponse<wire::MediaData>))
+)]
 pub async fn upload_media(
     State(state): State<AppState>,
     headers: HeaderMap,
     user: CurrentUser,
-    body: Result<Bytes, axum::extract::rejection::BytesRejection>,
+    request: Request,
 ) -> Response {
+    // 鉴权必须在读请求体**之前**：把 `Bytes` 放在参数里会被提取器先整段读进内存，
+    // 那样未授权的请求也能让服务端缓冲最多 `body_limit_bytes`（默认 3 MiB）的数据。
     if let Err(error) = user.require_csrf(&state, &headers).await {
         return error.into_response();
     }
@@ -81,7 +90,7 @@ pub async fn upload_media(
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
-    let body = match body {
+    let body = match Bytes::from_request(request, &state).await {
         Ok(body) => body,
         Err(error) if error.status() == StatusCode::PAYLOAD_TOO_LARGE => {
             return AppError::PayloadTooLarge("upload exceeds the request limit".into())

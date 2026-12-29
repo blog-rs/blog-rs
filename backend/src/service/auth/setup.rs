@@ -27,6 +27,24 @@ impl AuthService {
         Ok(repo::bootstrap::status(self.repo.pool()).await?)
     }
 
+    /// Start the one-time token task only for a site that still needs setup.
+    ///
+    /// # Errors
+    /// A database failure must never be treated as an uninitialized site.
+    pub async fn start_bootstrap_rotation(
+        &self,
+    ) -> Result<Option<tokio::task::JoinHandle<()>>, AuthError> {
+        if self.setup_status().await?.setup_completed {
+            if let Err(error) = self.bootstrap.complete() {
+                tracing::error!(%error, "could not remove stale bootstrap token");
+            }
+            return Ok(None);
+        }
+        Ok(Some(crate::auth::bootstrap::spawn_rotation(
+            self.bootstrap.clone(),
+        )))
+    }
+
     /// Create the single root account and commit a replayable setup response atomically.
     pub(crate) async fn setup(
         &self,
@@ -48,7 +66,7 @@ impl AuthService {
         }
 
         let fail_key = format!("bootstrap:invalid:{}", ip.as_deref().unwrap_or("unknown"));
-        self.check_attempt_limit(&fail_key).await?;
+        self.check_attempt_limit(&fail_key, 10).await?;
         if !self.bootstrap.verify(token) {
             // A successful concurrent request may have invalidated this token after our first read.
             if self.setup_status().await?.setup_completed {

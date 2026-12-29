@@ -214,6 +214,59 @@ fn expired_token_is_rejected() {
     ));
 }
 
+/// `iat` 在未来的令牌必须被拒：签名、issuer、audience、exp 全部合法也不放行。
+#[test]
+fn token_issued_in_the_future_is_rejected() {
+    let now = get_current_timestamp() as i64;
+    let claims = AccessClaims {
+        sub: "u".into(),
+        grp: "reader".into(),
+        sv: 0,
+        jti: "j".into(),
+        iat: now + 600,
+        exp: now + 1500,
+        iss: "blog-backend".into(),
+        aud: "blog-frontend".into(),
+    };
+    let token = encode(
+        &Header::new(Algorithm::HS256),
+        &claims,
+        &EncodingKey::from_secret(SECRET),
+    )
+    .unwrap();
+
+    assert!(matches!(
+        issuer(Duration::from_secs(900)).verify(&token).unwrap_err(),
+        TokenError::Rejected {
+            kind: TokenRejection::NotYetValid
+        }
+    ));
+}
+
+/// 容忍范围内的时钟漂移（≤ 5 秒）不应当造成 401。
+#[test]
+fn small_clock_skew_is_tolerated() {
+    let now = get_current_timestamp() as i64;
+    let claims = AccessClaims {
+        sub: "u".into(),
+        grp: "reader".into(),
+        sv: 0,
+        jti: "j".into(),
+        iat: now + 3,
+        exp: now + 903,
+        iss: "blog-backend".into(),
+        aud: "blog-frontend".into(),
+    };
+    let token = encode(
+        &Header::new(Algorithm::HS256),
+        &claims,
+        &EncodingKey::from_secret(SECRET),
+    )
+    .unwrap();
+
+    assert!(issuer(Duration::from_secs(900)).verify(&token).is_ok());
+}
+
 #[test]
 fn missing_required_claim_is_rejected() {
     // 缺 iss/aud

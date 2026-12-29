@@ -1,16 +1,17 @@
 use uuid::Uuid;
 
 use super::{
-    AuthError, AuthService, CHALLENGE_ATTEMPTS, CHALLENGE_TTL, LOGIN_WINDOW, LoginOutcome,
-    challenge_key, registration::validate_username,
+    AuthError, AuthService, CHALLENGE_ATTEMPTS, CHALLENGE_TTL, LOGIN_FAILURES_PER_ACCOUNT,
+    LOGIN_FAILURES_PER_SOURCE, LOGIN_WINDOW, LoginOutcome, challenge_key,
+    registration::validate_username,
 };
-use crate::{auth::two_factor_required, repo};
+use crate::{auth::two_factor_required, kv::KvStore, repo};
 
 /// 一个语法合法但永远无法匹配的哈希串。
 ///
 /// 用于「用户不存在」时也走一遍哈希校验，让响应时间与「用户存在但密码错」接近，
 /// 避免通过计时侧信道枚举账号。
-const DUMMY_HASH: &str =
+pub(super) const DUMMY_HASH: &str =
     "$y$jD5.7$LdJMENpBABJJ3hIHjB1Bi.$HboGM6qPrsK.StKYGt6KErmUYtioHreJd98oIugoNB6";
 
 impl AuthService {
@@ -29,8 +30,11 @@ impl AuthService {
         if validate_username(username).is_err() {
             return Err(AuthError::InvalidCredentials);
         }
-        let fail_key = format!("auth:fail:{username}");
-        self.check_attempt_limit(&fail_key).await?;
+        // 失败计数分两级：账号级（防分布式撞库）与「账号 + 来源 IP」级（防单点爆破）。
+        // 只按账号计数的话，任何人知道用户名就能把对方锁 15 分钟；
+        // 只按来源计数的话，换 IP 就能继续试。两级同时生效。
+        let keys = LoginAttemptKeys::new(username, ip.as_deref());
+        self.check_login_limits(&keys).await?;
 
         let user = repo::users::find_by_username(self.repo.pool(), username).await?;
 
@@ -38,16 +42,16 @@ impl AuthService {
         // 避免通过计时侧信道枚举账号。
         let Some(user) = user else {
             self.verify_password(password, DUMMY_HASH).await?;
-            self.kv.incr_by(&fail_key, 1, LOGIN_WINDOW).await?;
+            keys.record_failure(self.kv.as_ref()).await?;
             return Err(AuthError::InvalidCredentials);
         };
 
         let verified = self.verify_password(password, &user.password_hash).await?;
         if !verified {
-            self.kv.incr_by(&fail_key, 1, LOGIN_WINDOW).await?;
+            keys.record_failure(self.kv.as_ref()).await?;
             return Err(AuthError::InvalidCredentials);
         }
-        self.kv.del(&fail_key).await?;
+        keys.clear(self.kv.as_ref()).await?;
 
         self.ensure_not_banned(&user).await?;
 
@@ -95,6 +99,20 @@ impl AuthService {
         }
     }
 
+    /// 登录前的两级失败计数检查。在查库之前执行，被限流的请求不碰数据库。
+    pub(super) async fn check_login_limits(
+        &self,
+        keys: &LoginAttemptKeys,
+    ) -> Result<(), AuthError> {
+        self.check_attempt_limit(&keys.account, LOGIN_FAILURES_PER_ACCOUNT)
+            .await?;
+        if let Some(source) = &keys.source {
+            self.check_attempt_limit(source, LOGIN_FAILURES_PER_SOURCE)
+                .await?;
+        }
+        Ok(())
+    }
+
     /// Retrieve the pending challenge for delivery or reserve one verification attempt.
     pub async fn pending_challenge(&self, id: &str, attempt: bool) -> Result<Uuid, AuthError> {
         let key = challenge_key(id);
@@ -132,11 +150,55 @@ impl AuthService {
     }
 }
 
+/// 一次登录尝试对应的失败计数键。
+pub(super) struct LoginAttemptKeys {
+    /// 账号级：`auth:fail:{username}`。
+    pub(super) account: String,
+    /// 来源级：`auth:fail:{username}:src:{ip}`；拿不到来源 IP 时为 `None`。
+    pub(super) source: Option<String>,
+}
+
+impl LoginAttemptKeys {
+    pub(super) fn new(username: &str, ip: Option<&str>) -> Self {
+        Self {
+            account: format!("auth:fail:{username}"),
+            source: ip.map(|ip| format!("auth:fail:{username}:src:{ip}")),
+        }
+    }
+
+    pub(super) async fn record_failure(&self, kv: &dyn KvStore) -> Result<(), AuthError> {
+        kv.incr_by(&self.account, 1, LOGIN_WINDOW).await?;
+        if let Some(source) = &self.source {
+            kv.incr_by(source, 1, LOGIN_WINDOW).await?;
+        }
+        Ok(())
+    }
+
+    pub(super) async fn clear(&self, kv: &dyn KvStore) -> Result<(), AuthError> {
+        kv.del(&self.account).await?;
+        if let Some(source) = &self.source {
+            kv.del(source).await?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     use crate::auth::password::PasswordHasher;
+
+    #[test]
+    fn attempt_keys_separate_account_from_source() {
+        let keys = LoginAttemptKeys::new("alice", Some("203.0.113.7"));
+        assert_eq!(keys.account, "auth:fail:alice");
+        assert_eq!(
+            keys.source.as_deref(),
+            Some("auth:fail:alice:src:203.0.113.7")
+        );
+        assert!(LoginAttemptKeys::new("alice", None).source.is_none());
+    }
 
     #[test]
     fn dummy_hash_is_a_parseable_yescrypt_hash() {

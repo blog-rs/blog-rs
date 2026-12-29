@@ -89,6 +89,10 @@ async function runAction(
     await apiFetch(`/articles/${article.id}/status`, {
       method: 'PUT',
       body: {
+        expected_status:
+          action === 'publish' && article.status === 'pending'
+            ? 'pending'
+            : undefined,
         status:
           action === 'archive'
             ? 'archived'

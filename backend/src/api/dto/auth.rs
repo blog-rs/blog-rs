@@ -138,7 +138,7 @@ pub struct UserData {
     pub group: String,
     /// Whether the user is a built-in administrator.
     pub is_admin: bool,
-    /// Account status: `active` or `disabled`.
+    /// Account status: `active` or `banned`.
     pub status: String,
     /// IANA time zone name.
     pub timezone: String,

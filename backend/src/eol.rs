@@ -16,6 +16,7 @@ use sqlx::PgPool;
 use crate::{config::EolConfig, kv::KvStore};
 
 mod cache;
+mod report;
 use cache::{persist_cache, read_cache};
 
 /// EOL 生命周期数据缓存 1 小时；Valkey 缺失时立即回源（见 `read_cache`）。
@@ -239,6 +240,8 @@ impl EolSource for HttpEolSource {
 pub struct EolChecker {
     config: EolConfig,
     source: HttpEolSource,
+    snapshot: tokio::sync::watch::Sender<String>,
+    pending: bool,
 }
 
 impl EolChecker {
@@ -246,12 +249,22 @@ impl EolChecker {
     #[must_use]
     pub fn new(config: EolConfig) -> Self {
         let source = HttpEolSource::new(&config);
-        Self { config, source }
+        Self {
+            config,
+            source,
+            snapshot: tokio::sync::watch::Sender::new(String::new()),
+            pending: false,
+        }
+    }
+
+    /// Latest complete batch for the private metrics listener, even if a push fails.
+    pub fn subscribe(&self) -> tokio::sync::watch::Receiver<String> {
+        self.snapshot.subscribe()
     }
 
     /// Return whether any configured strict dependency failed its lifecycle check.
     pub async fn check(
-        &self,
+        &mut self,
         db: &PgPool,
         valkey: &redis::aio::ConnectionManager,
         kv: &dyn KvStore,
@@ -266,7 +279,7 @@ impl EolChecker {
                     tracing::warn!(%error, "could not read PostgreSQL server version");
                     None
                 });
-            self.check_product(db, kv, Product::PostgreSql, version, safe_mode)
+            self.check_product(kv, Product::PostgreSql, version, safe_mode)
                 .await
         };
         let cache = async {
@@ -282,21 +295,41 @@ impl EolChecker {
                     (Product::Valkey, None)
                 }
             };
-            self.check_product(db, kv, product, version, safe_mode)
-                .await
+            self.check_product(kv, product, version, safe_mode).await
         };
         let (postgres, cache) = tokio::join!(postgres, cache);
-        postgres || cache
+        let reject = postgres.refuses_startup || cache.refuses_startup;
+        self.publish(&[postgres, cache]).await;
+        reject
+    }
+
+    async fn publish(&mut self, checks: &[report::Check]) {
+        let snapshot = report::render(checks, self.config.recheck_interval_hours);
+        self.snapshot.send_replace(snapshot.clone());
+        self.pending = !report::push(&self.config, &snapshot).await;
+    }
+
+    /// A running service retries failed deliveries until the next complete check replaces them.
+    #[must_use]
+    pub fn delivery_pending(&self) -> bool {
+        self.pending
+    }
+
+    /// Reuse the original check timestamp. A retry must never make an old verdict look fresh.
+    pub async fn retry_delivery(&mut self) {
+        if self.pending {
+            let snapshot = self.snapshot.borrow().clone();
+            self.pending = !report::push(&self.config, &snapshot).await;
+        }
     }
 
     async fn check_product(
         &self,
-        db: &PgPool,
         kv: &dyn KvStore,
         product: Product,
         version: Option<String>,
         safe_mode: bool,
-    ) -> bool {
+    ) -> report::Check {
         let strict = product.strict(&self.config, safe_mode);
         let now = Timestamp::now();
         let version = version.as_deref();
@@ -333,8 +366,8 @@ impl EolChecker {
             "verdict": format!("{verdict:?}"),
             "source": source,
         });
-        metrics::gauge!("blog_dependency_eol_days_remaining", "product" => product)
-            .set(days_remaining.map_or(f64::NAN, |days| days as f64));
+        metrics::counter!("blog_eol_checks_total", "product" => product, "source" => source)
+            .increment(1);
         let description = verdict.description();
         if refuses_startup {
             tracing::error!(eol.details = %details, "{description}");
@@ -343,13 +376,12 @@ impl EolChecker {
         } else {
             tracing::info!(eol.details = %details, "{description}");
         }
-        if let Some(severity) = verdict.severity() {
-            let subject = format!("{product} {version}");
-            if let Err(error) = record_alert(db, &subject, severity, description, &details).await {
-                tracing::error!(%error, eol.product = product, "could not record lifecycle alert");
-            }
+        report::Check {
+            product,
+            verdict,
+            eol,
+            refuses_startup,
         }
-        refuses_startup
     }
 }
 
@@ -386,34 +418,6 @@ async fn lifecycle_data(
             (None, "unavailable")
         }
     }
-}
-
-async fn record_alert(
-    db: &PgPool,
-    subject: &str,
-    severity: &str,
-    message: &str,
-    details: &serde_json::Value,
-) -> Result<(), sqlx::Error> {
-    let mut tx = db.begin().await?;
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('eol:' || $1, 0))")
-        .bind(subject)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query(
-        "INSERT INTO alerts (kind, subject, severity, message, details)
-         SELECT 'eol', $1, $2, $3, $4
-         WHERE (SELECT details->>'verdict' FROM alerts
-                 WHERE kind = 'eol' AND subject = $1 ORDER BY id DESC LIMIT 1)
-               IS DISTINCT FROM ($4::jsonb)->>'verdict'",
-    )
-    .bind(subject)
-    .bind(severity)
-    .bind(message)
-    .bind(details)
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await
 }
 
 fn postgres_version(raw: &str) -> Option<String> {

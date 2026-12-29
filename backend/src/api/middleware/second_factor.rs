@@ -19,7 +19,8 @@ pub async fn require_second_factor(
         .get(header::COOKIE)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("");
-    let Some(access) = crate::api::cookies::get_cookie(cookie, "access_token") else {
+    let name = crate::api::cookies::CookieKind::AccessToken.name(state.config().auth.cookie_secure);
+    let Some(access) = crate::api::cookies::get_cookie(cookie, name) else {
         return next.run(request).await;
     };
     let Ok(claims) = state.auth().verify_access_token(&access) else {
@@ -60,7 +61,6 @@ fn second_factor_allowed(method: &axum::http::Method, path: &str) -> bool {
         "/api/v1/auth/sessions",
         "/healthz",
         "/readyz",
-        "/metrics",
         "/robots.txt",
         "/openapi.json",
         "/rss.xml",

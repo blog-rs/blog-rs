@@ -17,11 +17,10 @@ pub(crate) async fn latest(db: &PgPool, locale: &str) -> Result<Vec<Item>, RepoE
     sqlx::query_as(
         r"
         SELECT a.slug::text AS slug, a.title, a.summary, c.name AS category,
-               COALESCE(a.published_at,a.publish_at) AS published
-        FROM articles a LEFT JOIN categories c ON c.id=a.category_id AND c.deleted_at IS NULL
+               a.published_at AS published
+        FROM article_reads a LEFT JOIN categories c ON c.id=a.category_id AND c.deleted_at IS NULL
         WHERE a.deleted_at IS NULL AND a.locale=$1
-          AND ((a.status='published' AND a.published_at <= now())
-            OR (a.status='scheduled' AND a.publish_at <= now()))
+          AND a.is_public
         ORDER BY published DESC,a.id DESC LIMIT 20",
     )
     .bind(locale)
@@ -54,9 +53,8 @@ pub(crate) async fn sitemap(db: &PgPool, part: Option<u32>) -> Result<Vec<Entry>
             UNION ALL
             SELECT CASE WHEN locale='en' THEN '/en' ELSE '' END || '/articles/' || slug::text,
                    NULL, updated_at
-            FROM articles WHERE deleted_at IS NULL
-              AND ((status='published' AND published_at <= now())
-                OR (status='scheduled' AND publish_at <= now()))
+            FROM article_reads WHERE deleted_at IS NULL
+              AND is_public
             UNION ALL
             SELECT '/pages/' || slug::text, NULL, updated_at
             FROM pages WHERE deleted_at IS NULL AND status='published'

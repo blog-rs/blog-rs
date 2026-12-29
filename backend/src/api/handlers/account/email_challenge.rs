@@ -1,4 +1,5 @@
 use super::challenge_cookie;
+use crate::api::dto::responses as wire;
 use crate::api::handlers::setup::map_auth_error;
 use crate::api::state::AppState;
 use crate::api::{handlers, json};
@@ -16,7 +17,12 @@ use uuid::Uuid;
 
 /// `POST /api/v1/auth/2fa/email/send`
 /// `POST /api/v1/auth/2fa/email-codes`
-#[utoipa::path(post, path = "/api/v1/auth/2fa/email-codes", tag = "auth", responses((status = 200, description = "Sent")))]
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/2fa/email-codes",
+    tag = "auth",
+    responses((status = 200, description = "Sent", body = wire::ApiResponse<wire::Sent>))
+)]
 pub async fn send_email_code(State(state): State<AppState>, headers: HeaderMap) -> Response {
     try_send_email_code(state, headers).await.into_response()
 }
@@ -27,7 +33,7 @@ async fn try_send_email_code(state: AppState, headers: HeaderMap) -> Result<Resp
             "Email delivery is not configured".to_owned(),
         ));
     }
-    let challenge_id = challenge_cookie(&headers)?;
+    let challenge_id = challenge_cookie(&state, &headers)?;
     let user_id = state
         .auth()
         .pending_challenge(&challenge_id, false)
@@ -74,7 +80,11 @@ async fn try_send_email_code(state: AppState, headers: HeaderMap) -> Result<Resp
     )
     .await
     {
-        return Err(AppError::ServiceUnavailable(error));
+        // SMTP 的错误文本可能包含主机名、端口与对端响应，不该回给客户端。
+        tracing::error!(error = %error, "failed to send the sign-in code");
+        return Err(AppError::ServiceUnavailable(
+            "Email delivery is unavailable".to_owned(),
+        ));
     }
     Ok(json::ok(json!({ "sent": true })).into_response())
 }

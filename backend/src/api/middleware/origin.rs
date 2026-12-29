@@ -41,6 +41,7 @@ pub async fn browser_guard(
     };
     let configured = extract_origin(&state.config().auth.public_base_url);
     if !state.config().app.dev_mode && (!same_site || source.is_none() || source != configured) {
+        metrics::counter!("blog_security_rejections_total", "reason" => "origin").increment(1);
         tracing::warn!(path = %request.uri().path(), "missing or untrusted browser origin");
         return AppError::forbidden("same-origin request required").into_response();
     }
@@ -116,6 +117,7 @@ pub(crate) fn check_media_hotlink(headers: &HeaderMap, state: &AppState) -> Resu
         && site == "cross-site"
         && !dev_mode
     {
+        metrics::counter!("blog_security_rejections_total", "reason" => "hotlink").increment(1);
         return Err(AppError::forbidden("media hotlinking is not allowed"));
     }
 
@@ -133,6 +135,8 @@ pub(crate) fn check_media_hotlink(headers: &HeaderMap, state: &AppState) -> Resu
             if origin_is_allowed(referer, headers, state) || dev_mode {
                 Ok(())
             } else {
+                metrics::counter!("blog_security_rejections_total", "reason" => "hotlink")
+                    .increment(1);
                 tracing::warn!(referer = %referer, "blocked cross-origin media hotlink");
                 Err(AppError::forbidden("media hotlinking is not allowed"))
             }

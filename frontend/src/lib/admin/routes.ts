@@ -28,7 +28,6 @@ export const ADMIN_SECTIONS = [
   'users',
   'users/edit',
   'settings',
-  'alerts',
   'audit',
   'profile',
 ] as const;
@@ -64,7 +63,6 @@ export type AdminViewName =
   | 'users'
   | 'user-edit'
   | 'settings'
-  | 'alerts'
   | 'audit'
   | 'profile'
   | 'not-found';
@@ -82,7 +80,6 @@ const SECTION_TO_VIEW: Record<string, AdminViewName> = {
   users: 'users',
   'users/edit': 'user-edit',
   settings: 'settings',
-  alerts: 'alerts',
   audit: 'audit',
   profile: 'profile',
 };

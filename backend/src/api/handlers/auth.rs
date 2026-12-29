@@ -62,12 +62,22 @@ pub(crate) fn attach_session_cookies(
 ) -> Response {
     let secure = state.config().auth.cookie_secure;
 
-    // 用 append 而不是 insert：一个响应里有三个 Set-Cookie，必须各自成行
-    let values = [
+    // 用 append 而不是 insert：一个响应里有多个 Set-Cookie，必须各自成行
+    let mut values = vec![
         cookies::set_cookie(CookieKind::AccessToken, access_token, access_ttl, secure),
         cookies::set_cookie(CookieKind::RefreshToken, refresh_token, refresh_ttl, secure),
         cookies::set_cookie(CookieKind::CsrfToken, csrf_token, refresh_ttl, secure),
     ];
+    // 改名之前留下的旧名字顺手过期，避免前端把它们当成「可能已登录」。
+    if secure {
+        for kind in [
+            CookieKind::AccessToken,
+            CookieKind::RefreshToken,
+            CookieKind::CsrfToken,
+        ] {
+            values.extend(cookies::clear_cookies(kind, secure).into_iter().skip(1));
+        }
+    }
     for value in values {
         if let Ok(header_value) = header::HeaderValue::from_str(&value) {
             response
@@ -90,8 +100,10 @@ fn clear_session_cookies(mut response: Response, state: &AppState) -> Response {
         CookieKind::CsrfToken,
         CookieKind::TwoFactorChallenge,
     ] {
-        if let Ok(value) = header::HeaderValue::from_str(&cookies::clear_cookie(kind, secure)) {
-            response.headers_mut().append(header::SET_COOKIE, value);
+        for cookie in cookies::clear_cookies(kind, secure) {
+            if let Ok(value) = header::HeaderValue::from_str(&cookie) {
+                response.headers_mut().append(header::SET_COOKIE, value);
+            }
         }
     }
     response
@@ -103,12 +115,12 @@ fn clear_session_cookies(mut response: Response, state: &AppState) -> Response {
     path = "/api/v1/auth/sessions",
     tag = "auth",
     summary = "Create a session (log in)",
-    description = "Verifies credentials and establishes a session. On success three cookies are set: `access_token` and `refresh_token` (HttpOnly) plus `csrf_token` (readable by the frontend). A failed login always returns the same response whether or not the account exists, so accounts cannot be enumerated. Forced two-factor enrollment is decided by the configured policy and the account's admin flag, not by its group label.",
+    description = "Verifies credentials and establishes a session. On success three cookies are set: `access_token` and `refresh_token` (HttpOnly) plus `csrf_token` (readable by the frontend); when cookies are `Secure` (everything outside dev mode) the names carry the `__Host-` / `__Secure-` prefixes, see API.md section 1.4. A failed login always returns the same response whether or not the account exists, so accounts cannot be enumerated. Forced two-factor enrollment is decided by the configured policy and the account's admin flag, not by its group label.",
     request_body = LoginRequest,
     responses(
         (status = 200, description = "Session established", body = json::ApiResponse<LoginData>),
         (status = 401, description = "Invalid credentials", body = crate::error::ProblemDetails),
-        (status = 403, description = "Account disabled", body = crate::error::ProblemDetails)
+        (status = 403, description = "Account banned", body = crate::error::ProblemDetails)
     )
 )]
 pub async fn login(
@@ -208,7 +220,10 @@ pub async fn refresh(State(state): State<AppState>, headers: HeaderMap) -> Respo
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default();
 
-    let Some(presented) = cookies::get_cookie(raw_cookie, CookieKind::RefreshToken.name()) else {
+    let Some(presented) = cookies::get_cookie(
+        raw_cookie,
+        CookieKind::RefreshToken.name(state.config().auth.cookie_secure),
+    ) else {
         return AppError::Unauthorized("No session to refresh".to_owned()).into_response();
     };
 
@@ -283,7 +298,12 @@ pub async fn logout(
     let refresh = headers
         .get(header::COOKIE)
         .and_then(|v| v.to_str().ok())
-        .and_then(|raw| cookies::get_cookie(raw, CookieKind::RefreshToken.name()));
+        .and_then(|raw| {
+            cookies::get_cookie(
+                raw,
+                CookieKind::RefreshToken.name(state.config().auth.cookie_secure),
+            )
+        });
     let refresh_id = refresh
         .as_deref()
         .and_then(|token| token.split_once('.').map(|(id, _)| id));
@@ -339,7 +359,7 @@ pub async fn logout_all(
     path = "/api/v1/users/me",
     tag = "users",
     summary = "Current user",
-    description = "Returns the authenticated user together with the resolved permission list and the session count.",
+    description = "Returns the authenticated user together with the `group` label, the `is_admin` flag and the content permission matrix (`permissions`).",
     responses(
         (status = 200, description = "Current user", body = json::ApiResponse<UserData>),
         (status = 401, description = "Not authenticated", body = crate::error::ProblemDetails)

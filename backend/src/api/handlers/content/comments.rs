@@ -1,4 +1,5 @@
 use super::{pagination, resolve_article};
+use crate::api::dto::responses as wire;
 use crate::api::handlers::Query;
 use crate::api::json;
 use crate::api::middleware::auth::{CurrentUser, MaybeUser};
@@ -79,7 +80,7 @@ fn can_read_article_comments(
     article: &repo::articles::ArticleRow,
     user: Option<&CurrentUser>,
 ) -> bool {
-    article.is_publicly_visible(jiff::Timestamp::now())
+    article.is_publicly_visible()
         || user.is_some_and(|user| {
             user.principal
                 .can_view_non_public(Resource::Post, article.author_id)
@@ -92,7 +93,7 @@ fn can_read_article_comments(
     path = "/api/v1/articles/{key}/comments",
     tag = "comments",
     params(("key" = String, Path, description = "Article id or slug"), CommentListQuery),
-    responses((status = 200, description = "Comments"))
+    responses((status = 200, description = "Comments", body = wire::Paged<wire::CommentData>))
 )]
 pub async fn list_article_comments(
     State(state): State<AppState>,
@@ -140,7 +141,13 @@ pub struct ModerationCommentsQuery {
 }
 
 /// `GET /api/v1/comments`
-#[utoipa::path(get, path = "/api/v1/comments", tag = "comments", params(ModerationCommentsQuery), responses((status = 200, description = "Comments")))]
+#[utoipa::path(
+    get,
+    path = "/api/v1/comments",
+    tag = "comments",
+    params(ModerationCommentsQuery),
+    responses((status = 200, description = "Comments", body = wire::Paged<wire::CommentData>))
+)]
 pub async fn list_comments(
     State(state): State<AppState>,
     user: CurrentUser,

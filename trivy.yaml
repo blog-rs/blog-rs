@@ -1,0 +1,4 @@
+# Default for interactive scans from the repository root.
+scan:
+  disable-telemetry: true
+  skip-version-check: true

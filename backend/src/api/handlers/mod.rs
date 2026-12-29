@@ -11,6 +11,7 @@ pub mod auth;
 pub mod content;
 pub mod feeds;
 pub mod health;
+pub mod metrics;
 pub mod setup;
 
 /// Return a stable Problem Details body instead of exposing parser errors.

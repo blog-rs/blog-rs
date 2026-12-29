@@ -12,15 +12,35 @@ pub async fn find_by_slug<'e>(
     executor: impl sqlx::PgExecutor<'e>,
     slug: &str,
 ) -> Result<Option<ArticleRow>, RepoError> {
+    lookup(executor, None, slug).await
+}
+
+/// Resolve an article id first, falling back to a literal legacy slug.
+///
+/// # Errors
+/// Database errors.
+pub async fn find_by_key<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    key: &str,
+) -> Result<Option<ArticleRow>, RepoError> {
+    lookup(executor, Uuid::parse_str(key).ok(), key).await
+}
+
+async fn lookup<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    candidate: Option<Uuid>,
+    slug: &str,
+) -> Result<Option<ArticleRow>, RepoError> {
     let row = sqlx::query(
         r"
         SELECT id, slug::text AS slug, title, summary, content_md, reading_minutes, locale, category_id, author_id,
                status::text AS status, published_at, publish_at, view_count, allow_comment,
-               require_comment_approval, created_at, updated_at
-        FROM articles
-        WHERE slug = $1 AND deleted_at IS NULL
+               require_comment_approval, created_at, updated_at, read_at
+        FROM article_reads
+        WHERE id = article_id_for_key($1, $2) AND deleted_at IS NULL
         ",
     )
+    .bind(candidate)
     .bind(slug)
     .fetch_optional(executor)
     .await
@@ -61,8 +81,8 @@ pub async fn find_by_id<'e>(
         r"
         SELECT id, slug::text AS slug, title, summary, content_md, reading_minutes, locale, category_id, author_id,
                status::text AS status, published_at, publish_at, view_count, allow_comment,
-               require_comment_approval, created_at, updated_at
-        FROM articles
+               require_comment_approval, created_at, updated_at, read_at
+        FROM article_reads
         WHERE id = $1 AND deleted_at IS NULL
         ",
     )
@@ -79,11 +99,10 @@ pub async fn find_by_id<'e>(
 /// Database errors.
 pub async fn public_counter(pool: &PgPool, key: &str) -> Result<Option<(Uuid, i64)>, RepoError> {
     sqlx::query_as(
-        "SELECT id, view_count FROM articles
+        "SELECT id, view_count FROM article_reads
          WHERE deleted_at IS NULL
-           AND (id = $1::uuid OR ($1::uuid IS NULL AND slug = $2))
-           AND ((status = 'published' AND published_at <= now())
-             OR (status = 'scheduled' AND publish_at <= now()))",
+           AND id = article_id_for_key($1, $2)
+           AND is_public",
     )
     .bind(Uuid::parse_str(key).ok())
     .bind(key)
@@ -100,7 +119,7 @@ pub async fn record_view(pool: &PgPool, key: &str) -> Result<Option<i64>, RepoEr
     sqlx::query_scalar(
         "UPDATE articles SET view_count = view_count + 1
          WHERE deleted_at IS NULL
-           AND (id = $1::uuid OR ($1::uuid IS NULL AND slug = $2))
+           AND id = article_id_for_key($1, $2)
            AND ((status = 'published' AND published_at <= now())
              OR (status = 'scheduled' AND publish_at <= now()))
          RETURNING view_count",

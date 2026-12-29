@@ -14,28 +14,12 @@
 
 import {appendFileSync} from 'node:fs';
 
+import {fetchBuildJson} from '../src/lib/config/build-fetch.mjs';
 import {
+  httpOrigin,
   resolveApiBasePath,
   resolveApiOrigin,
 } from '../src/lib/config/build-env.mjs';
-
-/** @param {string} value */
-function stripTrailingSlash(value) {
-  return value.replace(/\/+$/, '');
-}
-
-/** @param {unknown} value @returns {value is string} */
-function isAbsoluteHttpUrl(value) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    return false;
-  }
-  try {
-    const url = new URL(value.trim());
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 async function main() {
   const origin = resolveApiOrigin();
@@ -48,10 +32,7 @@ async function main() {
 
   let response;
   try {
-    response = await fetch(url, {
-      headers: {Accept: 'application/json'},
-      signal: AbortSignal.timeout(30_000),
-    });
+    response = await fetchBuildJson(url);
   } catch (error) {
     throw new Error(
       `抓取站点设置失败：${url}\n  原因：${error instanceof Error ? error.message : String(error)}`,
@@ -66,34 +47,24 @@ async function main() {
   const backendUrl = payload?.data?.['site.base_url'];
   const fallback = (process.env.BLOG_SITE_URL ?? '').trim();
 
-  if (isAbsoluteHttpUrl(backendUrl)) {
-    const normalized = stripTrailingSlash(backendUrl.trim());
-    if (fallback && stripTrailingSlash(fallback) !== normalized) {
-      console.warn(
-        `[site-url] ⚠ BLOG_SITE_URL 与后端 site.base_url 不一致：\n` +
-          `    构建期配置：${fallback}\n` +
-          `    后端设置：  ${normalized}\n` +
-          `    以内容后端为准（单一真源），请把 BLOG_SITE_URL 同步或删除。`,
-      );
-    }
-    console.log(`[site-url] 使用后端 site.base_url：${normalized}`);
-    if (process.env.GITHUB_ENV) {
-      appendFileSync(process.env.GITHUB_ENV, `BLOG_SITE_URL=${normalized}\n`);
-    }
-    return;
-  }
-
-  if (fallback) {
+  const normalized = backendUrl
+    ? httpOrigin(backendUrl, 'site.base_url')
+    : httpOrigin(fallback, 'BLOG_SITE_URL');
+  if (
+    backendUrl &&
+    fallback &&
+    httpOrigin(fallback, 'BLOG_SITE_URL') !== normalized
+  ) {
     console.warn(
-      `[site-url] ⚠ 后端的 site.base_url 不是合法的绝对 URL（${String(backendUrl ?? '')}），` +
-        `沿用 BLOG_SITE_URL=${fallback}。`,
+      '[site-url] BLOG_SITE_URL 与后端设置不一致，本次构建使用后端设置。',
     );
-    return;
   }
-  throw new Error(
-    '[site-url] 后端 site.base_url 未设置且没有 BLOG_SITE_URL 兜底。' +
-      '请在后台「设置」里填写站点地址，或配置 BLOG_SITE_URL。',
+  console.log(
+    `[site-url] ${backendUrl ? '使用后端 site.base_url' : '沿用 BLOG_SITE_URL'} ${normalized}`,
   );
+  if (process.env.GITHUB_ENV) {
+    appendFileSync(process.env.GITHUB_ENV, `BLOG_SITE_URL=${normalized}\n`);
+  }
 }
 
 main().catch(error => {

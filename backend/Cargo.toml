@@ -7,6 +7,9 @@ description = "个人博客后端服务（Rust / axum / sqlx / PostgreSQL / Valk
 license-file = "LICENSE"
 publish = false
 
+[features]
+real-e2e = []
+
 [dependencies]
 # --- 运行时 ---
 tokio = { version = "1.53", features = [
@@ -65,8 +68,7 @@ metrics = "0.24"
 # `ring` 与 `aws-lc-rs` 两个 provider。rustls 在这种情况下**编译期不报错**，
 # 而是在第一次构建 TLS 客户端时 panic：
 #   "Could not automatically determine the process-level CryptoProvider..."
-# 本项目并不使用 push gateway 或 exporter 自带的监听器，关掉默认特性既能避免
-# 该 panic，也顺带把 C 版 BoringSSL（`aws-lc-sys`）移出构建图。
+# EOL 的定期检查单独使用 hyper 发送站点快照。不要开启 exporter 的全局推送或监听器。
 metrics-exporter-prometheus = { version = "0.18", default-features = false }
 
 # --- 缓存 / 会话 ---

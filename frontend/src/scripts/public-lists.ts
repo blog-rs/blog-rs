@@ -1,8 +1,8 @@
 import {contentLocale, localePath} from '@/i18n';
 import {
+  type ArticleQuery,
   fetchArticles,
   fetchCategories,
-  fetchCategory,
 } from '@/lib/content/public-client';
 import {formatTimeField} from '@/lib/datetime';
 import {escapeHtml} from '@/lib/markdown/preview';
@@ -35,12 +35,13 @@ function listPageHeader(description?: string): string {
 
 // 视图
 
-export async function viewHome(): Promise<void> {
-  const site = await siteInfo(true);
-  const [{items}, categories] = await Promise.all([
-    fetchArticles({page_size: 6}),
-    fetchCategories().catch(() => [] as Category[]),
+export async function viewHome(signal: AbortSignal): Promise<void> {
+  const [{items}, categories, site] = await Promise.all([
+    fetchArticles({page_size: 6}, signal),
+    fetchCategories(signal).catch(() => [] as Category[]),
+    siteInfo(signal, true),
   ]);
+  signal.throwIfAborted();
   setHero({title: site.title, description: site.description, home: true});
   setLayout({split: true, padded: false});
   setAside(sidebar(locale, site, items, categories));
@@ -54,10 +55,70 @@ export async function viewHome(): Promise<void> {
     </section>`;
 }
 
-export async function viewArticleList(): Promise<void> {
-  const first = await fetchArticles({page_size: 10});
-  const categories = await fetchCategories().catch(() => [] as Category[]);
-  const site = await siteInfo();
+type Results = Awaited<ReturnType<typeof fetchArticles>>;
+
+function showResults(
+  first: Results,
+  query: ArticleQuery,
+  signal: AbortSignal,
+  render: (items: ArticleSummary[]) => string = items =>
+    postList(locale, items),
+): void {
+  const host = container().querySelector<HTMLElement>('[data-results]');
+  if (!host) {
+    return;
+  }
+  const items = new Map(first.items.map(item => [item.id, item]));
+  let cursor = first.meta.next_cursor;
+  host.innerHTML = `<div data-list aria-live="polite">${render([...items.values()])}</div>
+    <div data-list-error></div>
+    <p class="mt-6 text-center" data-more ${cursor ? '' : 'hidden'}>
+      <button type="button" class="btn" data-load-more>${escapeHtml(t('common.loadMore'))}</button>
+    </p>`;
+  const list = host.querySelector<HTMLElement>('[data-list]')!;
+  const errorHost = host.querySelector<HTMLElement>('[data-list-error]')!;
+  const more = host.querySelector<HTMLElement>('[data-more]')!;
+  const button = host.querySelector<HTMLButtonElement>('[data-load-more]')!;
+  button.addEventListener(
+    'click',
+    async () => {
+      if (!cursor || button.disabled) {
+        return;
+      }
+      button.disabled = true;
+      errorHost.replaceChildren();
+      try {
+        const next = await fetchArticles({...query, cursor}, signal);
+        signal.throwIfAborted();
+        for (const item of next.items) {
+          items.set(item.id, item);
+        }
+        list.innerHTML = render([...items.values()]);
+        cursor =
+          next.meta.next_cursor === cursor ? null : next.meta.next_cursor;
+        more.hidden = !cursor;
+      } catch (error) {
+        if (!signal.aborted) {
+          errorHost.innerHTML = failure(error);
+        }
+      } finally {
+        if (!signal.aborted) {
+          button.disabled = false;
+        }
+      }
+    },
+    {signal},
+  );
+}
+
+export async function viewArticleList(signal: AbortSignal): Promise<void> {
+  const query = {page_size: 10};
+  const [first, categories, site] = await Promise.all([
+    fetchArticles(query, signal),
+    fetchCategories(signal).catch(() => [] as Category[]),
+    siteInfo(signal),
+  ]);
+  signal.throwIfAborted();
   setHero({title: t('blog.articles.title')});
   setLayout({split: true, padded: true});
   setAside(sidebar(locale, site, first.items, categories));
@@ -66,58 +127,19 @@ export async function viewArticleList(): Promise<void> {
     {label: t('common.nav.articles')},
   ])}
     ${listPageHeader(t('blog.articles.description'))}
-    <div data-list>${postList(locale, first.items)}</div>
-    <p class="mt-6 text-center" data-more hidden>
-      <button type="button" class="btn" data-load-more>${escapeHtml(t('common.loadMore'))}</button>
-    </p>`;
-
-  let cursor = first.meta.next_cursor;
-  const moreWrap = container().querySelector<HTMLElement>('[data-more]');
-  const listWrap = container().querySelector<HTMLElement>('[data-list]');
-  if (cursor && moreWrap) {
-    moreWrap.hidden = false;
-  }
-
-  container()
-    .querySelector('[data-load-more]')
-    ?.addEventListener('click', async event => {
-      const button = event.currentTarget as HTMLButtonElement;
-      if (!cursor || !listWrap) {
-        return;
-      }
-      button.disabled = true;
-      try {
-        const next = await fetchArticles({page_size: 10, cursor});
-        const list = listWrap.querySelector('ul.butterfly-post-list');
-        const appended = next.items
-          .map(item => postList(locale, [item]))
-          .join('')
-          .replace(/<\/?ul[^>]*>/g, '');
-        if (list) {
-          list.insertAdjacentHTML('beforeend', appended);
-        } else {
-          listWrap.innerHTML = postList(locale, next.items);
-        }
-        cursor = next.meta.next_cursor;
-        if (!cursor && moreWrap) {
-          moreWrap.hidden = true;
-        }
-      } catch (error) {
-        listWrap.insertAdjacentHTML('beforeend', failure(error));
-      } finally {
-        button.disabled = false;
-      }
-    });
+    <div data-results></div>`;
+  showResults(first, query, signal);
 }
 
-export async function viewCategories(): Promise<void> {
-  const categories = await fetchCategories();
-  const recent = (
-    await fetchArticles({page_size: 4}).catch(() => ({
+export async function viewCategories(signal: AbortSignal): Promise<void> {
+  const [categories, {items: recent}, site] = await Promise.all([
+    fetchCategories(signal),
+    fetchArticles({page_size: 4}, signal).catch(() => ({
       items: [] as ArticleSummary[],
-    }))
-  ).items;
-  const site = await siteInfo();
+    })),
+    siteInfo(signal),
+  ]);
+  signal.throwIfAborted();
   setHero({title: t('blog.categories.title')});
   setLayout({split: true, padded: true});
   setAside(sidebar(locale, site, recent, categories));
@@ -159,19 +181,27 @@ export async function viewCategories(): Promise<void> {
     ${topLevel.length === 0 ? emptyState(t('blog.categories.empty')) : `<ul class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">${items}</ul>`}`;
 }
 
-export async function viewCategory(slug: string): Promise<void> {
-  const category = await fetchCategory(slug);
+export async function viewCategory(
+  slug: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const [categories, site] = await Promise.all([
+    fetchCategories(signal),
+    siteInfo(signal),
+  ]);
+  signal.throwIfAborted();
+  const category =
+    categories.find(item => item.id === slug) ??
+    categories.find(item => item.slug === slug);
   if (!category) {
     return viewNotFound();
   }
-  const [{items}, categories] = await Promise.all([
-    fetchArticles({page_size: 10, category_id: category.id}),
-    fetchCategories().catch(() => [] as Category[]),
-  ]);
-  const site = await siteInfo();
+  const query = {page_size: 10, category_id: category.id};
+  const first = await fetchArticles(query, signal);
+  signal.throwIfAborted();
   setHero({title: category.name});
   setLayout({split: true, padded: true});
-  setAside(sidebar(locale, site, items, categories));
+  setAside(sidebar(locale, site, first.items, categories));
   container().innerHTML = `${breadcrumbs(locale, [
     {href: HOME, label: t('common.nav.home')},
     {
@@ -181,8 +211,13 @@ export async function viewCategory(slug: string): Promise<void> {
     {label: category.name},
   ])}
     ${listPageHeader(category.description ?? undefined)}
-    ${items.length === 0 ? emptyState(t('blog.category.empty')) : postList(locale, items)}
+    <div data-results></div>
     <p class="mt-6"><a class="no-underline hover:underline" href="${escapeHtml(localePath('/categories', locale))}">${escapeHtml(t('blog.category.backToCategories'))}</a></p>`;
+  showResults(first, query, signal, items =>
+    items.length
+      ? postList(locale, items)
+      : emptyState(t('blog.category.empty')),
+  );
 }
 
 function groupByMonth(items: ArticleSummary[]) {
@@ -206,14 +241,7 @@ function groupByMonth(items: ArticleSummary[]) {
   return buckets;
 }
 
-export async function viewArchive(): Promise<void> {
-  const {items} = await fetchArticles({page_size: 100});
-  const categories = await fetchCategories().catch(() => [] as Category[]);
-  const site = await siteInfo();
-  setHero({title: t('blog.archive.title')});
-  setLayout({split: true, padded: true});
-  setAside(sidebar(locale, site, items.slice(0, 4), categories));
-
+function timelineHtml(items: ArticleSummary[]): string {
   const buckets = groupByMonth(items);
   const timeline = [...buckets.entries()]
     .sort((a, b) => b[0].localeCompare(a[0]))
@@ -240,16 +268,37 @@ export async function viewArchive(): Promise<void> {
     )
     .join('');
 
+  return items.length === 0
+    ? emptyState(t('blog.archive.empty'))
+    : `<div class="butterfly-timeline">${timeline}</div>`;
+}
+
+export async function viewArchive(signal: AbortSignal): Promise<void> {
+  const query = {page_size: 100};
+  const [first, categories, site] = await Promise.all([
+    fetchArticles(query, signal),
+    fetchCategories(signal).catch(() => [] as Category[]),
+    siteInfo(signal),
+  ]);
+  signal.throwIfAborted();
+  setHero({title: t('blog.archive.title')});
+  setLayout({split: true, padded: true});
+  setAside(sidebar(locale, site, first.items.slice(0, 4), categories));
   container().innerHTML = `${breadcrumbs(locale, [
     {href: HOME, label: t('common.nav.home')},
     {label: t('common.nav.archive')},
   ])}
     ${listPageHeader(t('blog.archive.description'))}
-    ${items.length === 0 ? emptyState(t('blog.archive.empty')) : `<div class="butterfly-timeline">${timeline}</div>`}`;
+    <div data-results></div>`;
+  showResults(first, query, signal, timelineHtml);
 }
 
-export async function viewSearch(query: string): Promise<void> {
-  await siteInfo();
+export async function viewSearch(
+  query: string,
+  signal: AbortSignal,
+): Promise<void> {
+  await siteInfo(signal);
+  signal.throwIfAborted();
   setHero({title: t('common.search.title')});
   setLayout({split: false, padded: true});
   setAside(null);
@@ -264,30 +313,7 @@ export async function viewSearch(query: string): Promise<void> {
     </form>
     <div data-results></div>`;
 
-  const results = container().querySelector<HTMLElement>('[data-results]');
-  container()
-    .querySelector<HTMLFormElement>('[data-search-form]')
-    ?.addEventListener('submit', event => {
-      event.preventDefault();
-      const form = event.currentTarget as HTMLFormElement;
-      const value = String(new FormData(form).get('q') ?? '').trim();
-      const url = new URL(window.location.href);
-      if (value) {
-        url.searchParams.set('q', value);
-      } else {
-        url.searchParams.delete('q');
-      }
-      window.history.pushState({}, '', url);
-      void runSearch(value, results);
-    });
-
-  await runSearch(query, results);
-}
-
-async function runSearch(
-  query: string,
-  host: HTMLElement | null,
-): Promise<void> {
+  const host = container().querySelector<HTMLElement>('[data-results]');
   if (!host) {
     return;
   }
@@ -297,12 +323,17 @@ async function runSearch(
   }
   host.innerHTML = `<p class="text-fg-muted">${escapeHtml(t('common.search.loading'))}</p>`;
   try {
-    const {items} = await fetchArticles({page_size: 20, q: query});
-    host.innerHTML =
-      items.length === 0
-        ? emptyState(t('common.search.empty'))
-        : postList(locale, items);
+    const params = {page_size: 20, q: query};
+    const first = await fetchArticles(params, signal);
+    signal.throwIfAborted();
+    showResults(first, params, signal, items =>
+      items.length
+        ? postList(locale, items)
+        : emptyState(t('common.search.empty')),
+    );
   } catch (error) {
-    host.innerHTML = failure(error);
+    if (!signal.aborted) {
+      host.innerHTML = failure(error);
+    }
   }
 }

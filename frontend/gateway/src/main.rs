@@ -10,16 +10,21 @@ use std::{
 
 use async_trait::async_trait;
 use http::{Method, StatusCode, header};
-use pingora::{modules::http::compression::ResponseCompression, prelude::*};
+use pingora::{
+    modules::http::compression::ResponseCompression, prelude::*, server::configuration::ServerConf,
+};
 
 mod article;
 mod assets;
+mod monitoring;
+mod origin;
 mod responses;
 mod routes;
 mod security;
 
 use responses::reject;
 use routes::is_upstream;
+use security::ci;
 use tower_http::services::ServeDir;
 
 struct Gateway {
@@ -27,17 +32,25 @@ struct Gateway {
     files: ServeDir,
     upstream: String,
     public_scheme: String,
+    site_origin: Option<String>,
     security: security::SecurityPolicy,
     limiter: security::RateLimiter,
+    build: ci::BuildAccess,
 }
 
 #[async_trait]
 impl ProxyHttp for Gateway {
-    type CTX = ();
+    type CTX = monitoring::Traffic;
 
-    fn new_ctx(&self) -> Self::CTX {}
+    fn new_ctx(&self) -> Self::CTX {
+        monitoring::Traffic::new()
+    }
 
-    async fn early_request_filter(&self, session: &mut Session, _: &mut ()) -> Result<()> {
+    async fn logging(&self, session: &mut Session, _: Option<&Error>, ctx: &mut Self::CTX) {
+        ctx.record(session.response_written().map(|r| r.status));
+    }
+
+    async fn early_request_filter(&self, session: &mut Session, _: &mut Self::CTX) -> Result<()> {
         let req = session.req_header();
         if !is_upstream(req.uri.path())
             && req.method == Method::GET
@@ -51,7 +64,8 @@ impl ProxyHttp for Gateway {
         Ok(())
     }
 
-    async fn request_filter(&self, session: &mut Session, _: &mut ()) -> Result<bool> {
+    async fn request_filter(&self, session: &mut Session, ctx: &mut Self::CTX) -> Result<bool> {
+        ctx.route = monitoring::route(session.req_header().uri.path());
         if let Some(status) = self.reject_status(session) {
             let retry = (status == StatusCode::TOO_MANY_REQUESTS).then_some("60");
             return reject(session, status, &self.public_scheme, retry).await;
@@ -64,7 +78,7 @@ impl ProxyHttp for Gateway {
         self.serve_public(session, &path).await
     }
 
-    async fn upstream_peer(&self, _: &mut Session, _: &mut ()) -> Result<Box<HttpPeer>> {
+    async fn upstream_peer(&self, _: &mut Session, _: &mut Self::CTX) -> Result<Box<HttpPeer>> {
         // 按请求解析服务名，让 Docker 中重建的后端可换地址。
         let address = tokio::net::lookup_host(&self.upstream)
             .await
@@ -88,7 +102,7 @@ impl ProxyHttp for Gateway {
         &self,
         session: &mut Session,
         upstream: &mut RequestHeader,
-        _: &mut (),
+        _: &mut Self::CTX,
     ) -> Result<()> {
         for name in [
             "forwarded",
@@ -112,7 +126,7 @@ impl ProxyHttp for Gateway {
         &self,
         _session: &mut Session,
         upstream_response: &mut ResponseHeader,
-        _: &mut (),
+        _: &mut Self::CTX,
     ) -> Result<()> {
         upstream_response.remove_header("server");
         upstream_response.remove_header("x-powered-by");
@@ -135,7 +149,7 @@ impl Gateway {
     fn reject_status(&self, session: &Session) -> Option<StatusCode> {
         let client_ip = self.client_ip(session);
         if client_ip.is_some_and(|ip| self.security.is_blocked_ip(ip)) {
-            return Some(StatusCode::FORBIDDEN);
+            return monitoring::denied("blocked_ip", StatusCode::FORBIDDEN);
         }
         let incoming = session.req_header();
         let path = incoming.uri.path();
@@ -145,14 +159,36 @@ impl Gateway {
             path,
             incoming.uri.query(),
         ) {
-            return Some(status);
+            return monitoring::denied("exploit", status);
         }
         if self
             .security
             .is_blocked_user_agent(&incoming.method, path, &incoming.headers)
         {
-            return Some(StatusCode::FORBIDDEN);
+            return monitoring::denied("crawler", StatusCode::FORBIDDEN);
         }
+        if ci::verified(
+            &incoming.method,
+            path,
+            &incoming.headers,
+            self.build.digest.as_deref(),
+        ) {
+            return if self.limiter.allow("ci-read", self.build.limit) {
+                None
+            } else {
+                monitoring::denied("ci_rate_limit", StatusCode::TOO_MANY_REQUESTS)
+            };
+        }
+        self.visitor_status(session, path, client_ip)
+    }
+
+    fn visitor_status(
+        &self,
+        session: &Session,
+        path: &str,
+        client_ip: Option<IpAddr>,
+    ) -> Option<StatusCode> {
+        let incoming = session.req_header();
         // Per-IP rate limiting (stricter bucket on scrape-sensitive endpoints)
         if let Some(client_ip) = client_ip {
             let general_ok = self.limiter.allow(
@@ -165,10 +201,16 @@ impl Gateway {
                     self.security.sensitive_rate_limit_per_min,
                 );
             if !general_ok || !sensitive_ok {
-                return Some(StatusCode::TOO_MANY_REQUESTS);
+                return monitoring::denied("rate_limit", StatusCode::TOO_MANY_REQUESTS);
             }
         }
-        (!self.security.check_hotlink(path, &incoming.headers)).then_some(StatusCode::FORBIDDEN)
+        if incoming.headers.contains_key(ci::HEADER) {
+            return monitoring::denied("ci_invalid", StatusCode::FORBIDDEN);
+        }
+        if !self.security.check_hotlink(path, &incoming.headers) {
+            return monitoring::denied("hotlink", StatusCode::FORBIDDEN);
+        }
+        None
     }
 }
 
@@ -209,7 +251,17 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         env::var_os("BLOG_GATEWAY_STATIC_ROOT").unwrap_or_else(|| "/var/www/blog".into()),
     );
     let upstream = env::var("BLOG_GATEWAY_UPSTREAM").unwrap_or_else(|_| "app:8080".into());
-    let public_scheme = env::var("BLOG_GATEWAY_PUBLIC_SCHEME").unwrap_or_else(|_| "http".into());
+    let site_origin = origin::configured()?;
+    let public_scheme = env::var("BLOG_GATEWAY_PUBLIC_SCHEME").unwrap_or_else(|_| {
+        if site_origin
+            .as_deref()
+            .is_some_and(|url| url.starts_with("https://"))
+        {
+            "https".into()
+        } else {
+            "http".into()
+        }
+    });
     if !matches!(public_scheme.as_str(), "http" | "https") {
         return Err("BLOG_GATEWAY_PUBLIC_SCHEME must be http or https".into());
     }
@@ -218,11 +270,19 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         static_root,
         upstream,
         public_scheme,
+        site_origin,
         security: security::SecurityPolicy::from_env()?,
         limiter: security::RateLimiter::new(),
+        build: ci::BuildAccess::from_env()?,
     };
-    let mut server = Server::new(None)?;
+    // Pingora otherwise waits five minutes on SIGTERM. Leave time for
+    // active requests and runtime cleanup within a container's 10s stop window.
+    let mut config = ServerConf::new().ok_or("could not load gateway defaults")?;
+    config.grace_period_seconds = Some(5);
+    config.graceful_shutdown_timeout_seconds = Some(3);
+    let mut server = Server::new_with_opt_and_conf(None, config);
     server.bootstrap();
+    monitoring::install(&mut server, bind)?;
     let mut service = http_proxy_service(&server.configuration, gateway);
     service.add_tcp(&bind.to_string());
     server.add_service(service);

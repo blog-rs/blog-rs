@@ -73,7 +73,29 @@ const SVG_TAGS = new Set([
   'fegaussianblur',
 ]);
 
-function scrub(element: Element): void {
+/**
+ * SVG 里的 `<style>` 插入文档后是**全局生效**的，`style` 属性同理。
+ * 只按标签白名单放行不够：CSS 文本可以 `@import` 外部样式、用 `url()` 发起请求，
+ * 或用 `position: fixed` 盖住整页。因此去掉这些能"离开当前文档"的构造，
+ * Mermaid 自己用到的 `url(#id)`（渐变、箭头标记）原样保留。
+ */
+const CSS_HAZARDS: Array<[RegExp, string]> = [
+  [/@import\b[^;]*;?/gi, ''],
+  [/url\(\s*(?!['"]?#)[^)]*\)/gi, 'none'],
+  [/expression\s*\([^)]*\)/gi, 'none'],
+  [/-moz-binding\s*:[^;}]*;?/gi, ''],
+  [/behaviou?r\s*:[^;}]*;?/gi, ''],
+];
+
+function scrubCss(css: string): string {
+  let safe = css;
+  for (const [pattern, replacement] of CSS_HAZARDS) {
+    safe = safe.replace(pattern, replacement);
+  }
+  return safe;
+}
+
+function scrubAttributes(element: Element): void {
   for (const attribute of [...element.attributes]) {
     const name = attribute.name.toLowerCase();
     if (
@@ -83,19 +105,34 @@ function scrub(element: Element): void {
         !attribute.value.startsWith('#'))
     ) {
       element.removeAttribute(attribute.name);
+    } else if (name === 'style') {
+      attribute.value = scrubCss(attribute.value);
     }
   }
+}
+
+function scrubChildren(element: Element): void {
   for (const child of [...element.children]) {
+    const tag = child.localName.toLowerCase();
     const tags =
       child.namespaceURI === 'http://www.w3.org/2000/svg'
         ? SVG_TAGS
         : LABEL_TAGS;
-    if (tags.has(child.localName.toLowerCase())) {
-      scrub(child);
-    } else {
+    if (!tags.has(tag)) {
       child.remove();
+      continue;
     }
+    if (tag === 'style') {
+      // 文本子节点不在元素白名单的检查范围内，必须单独处理。
+      child.textContent = scrubCss(child.textContent ?? '');
+    }
+    scrub(child);
   }
+}
+
+function scrub(element: Element): void {
+  scrubAttributes(element);
+  scrubChildren(element);
 }
 
 function sanitizeSvg(svg: string): Element | null {

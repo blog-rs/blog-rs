@@ -8,15 +8,7 @@
  */
 
 import {type Locale, contentLocale} from '@/i18n';
-import {codeWindowLabels} from '../markdown/code-window-labels';
-
-import type {
-  Article,
-  ArticleSummary,
-  Category,
-  Comment,
-  Page,
-} from '../api/types';
+import type {ArticleSummary, Category} from '../api/types';
 import {getContentSource} from '../content';
 import {type PaginatedPage, collectArticlePages} from '../content/paginated';
 import {createMarkdownRenderer} from '../markdown';
@@ -26,21 +18,6 @@ import {
   outboundConfirmationPath,
 } from '../site/outbound-confirmations';
 import {linkPolicy} from '../site/outbound-links';
-
-export interface RenderedArticle {
-  article: Article;
-  html: string;
-  headings: Array<{depth: number; id: string; text: string}>;
-  comments: Comment[];
-  outboundDestinations: string[];
-}
-
-export interface RenderedPage {
-  page: Page;
-  html: string;
-  headings: Array<{depth: number; id: string; text: string}>;
-  outboundDestinations: string[];
-}
 
 /** Markdown 渲染器按站点地址缓存（外链判定需要 site host）。 */
 let rendererPromise: ReturnType<typeof createMarkdownRenderer> | null = null;
@@ -107,60 +84,6 @@ async function readArticlePaths(): Promise<Array<{slug: string}>> {
   return articles.map(article => ({slug: article.slug}));
 }
 
-/** 渲染一篇文章（含目录与评论）。 */
-export function loadArticle(slug: string, locale: Locale = 'zh-CN') {
-  return cacheRender(articleRenders, slug, locale, () =>
-    renderArticle(slug, locale),
-  );
-}
-
-const articleRenders = new Map<string, Promise<RenderedArticle | null>>();
-const pageRenders = new Map<string, Promise<RenderedPage | null>>();
-
-function cacheRender<T>(
-  cache: Map<string, Promise<T>>,
-  slug: string,
-  locale: Locale,
-  render: () => Promise<T>,
-): Promise<T> {
-  if (import.meta.env.DEV) {
-    return render();
-  }
-  const key = `${locale}:${slug}`;
-  let promise = cache.get(key);
-  if (!promise) {
-    promise = render();
-    cache.set(key, promise);
-  }
-  return promise;
-}
-
-async function renderArticle(
-  slug: string,
-  locale: Locale = 'zh-CN',
-): Promise<RenderedArticle | null> {
-  const source = await getContentSource();
-  const article = await source.getArticle(slug);
-  if (!article) {
-    return null;
-  }
-
-  const [renderer, comments] = await Promise.all([
-    getRenderer(),
-    source.listComments(article.id),
-  ]);
-  const rendered = await renderer.render(
-    article.content_md,
-    codeWindowLabels(contentLocale(article.locale)),
-    locale,
-  );
-  return {
-    article,
-    ...rendered,
-    comments,
-  };
-}
-
 // 分类
 
 let categoriesPromise: Promise<Category[]> | undefined;
@@ -192,42 +115,14 @@ export async function loadCategoryPages(slug: string): Promise<{
   return {category, pages: result.pages};
 }
 
-// 独立页面
-
-export async function getPagePaths(): Promise<Array<{slug: string}>> {
-  const source = await getContentSource();
-  const pages = await source.listPages();
-  return pages.map(page => ({slug: page.slug}));
-}
-
-export function loadPage(slug: string, locale: Locale = 'zh-CN') {
-  return cacheRender(pageRenders, slug, locale, () => renderPage(slug, locale));
-}
-
-async function renderPage(
-  slug: string,
-  locale: Locale = 'zh-CN',
-): Promise<RenderedPage | null> {
-  const source = await getContentSource();
-  const page = await source.getPage(slug);
-  if (!page) {
-    return null;
-  }
-  const renderer = await getRenderer();
-  const rendered = await renderer.render(
-    page.content_md,
-    codeWindowLabels(contentLocale(undefined)),
-    locale,
-  );
-  return {page, ...rendered};
-}
-
 /** Known destinations become normal static pages, so visitors can continue without JavaScript. */
 export async function loadOutboundDestinations(): Promise<string[]> {
-  const [articles, pages, site] = await Promise.all([
+  const source = await getContentSource();
+  const [articles, pages, site, renderer] = await Promise.all([
     getArticlePaths(),
-    getPagePaths(),
+    source.listPages(),
     getSiteInfo(),
+    getRenderer(),
   ]);
   const targets = new Set<string>();
   const policy = linkPolicy(
@@ -238,15 +133,20 @@ export async function loadOutboundDestinations(): Promise<string[]> {
   if (policy(THEME_CREDIT_URL)?.confirmation) {
     targets.add(THEME_CREDIT_URL);
   }
-  for (const {slug} of articles) {
-    (await loadArticle(slug))?.outboundDestinations.forEach(url =>
-      targets.add(url),
-    );
+  // Comments are unrelated to link discovery. Discard each rendered body as
+  // soon as its destinations have been collected, including for large sites.
+  async function collect(markdown: string) {
+    const rendered = await renderer.render(markdown);
+    rendered.outboundDestinations.forEach(url => targets.add(url));
   }
-  for (const {slug} of pages) {
-    (await loadPage(slug))?.outboundDestinations.forEach(url =>
-      targets.add(url),
-    );
+  for (const {slug} of articles) {
+    const article = await source.getArticle(slug);
+    if (article) {
+      await collect(article.content_md);
+    }
+  }
+  for (const page of pages) {
+    await collect(page.content_md);
   }
   return [...targets];
 }

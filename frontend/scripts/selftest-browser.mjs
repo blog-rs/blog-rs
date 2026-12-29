@@ -328,7 +328,7 @@ if (!ADMIN_PASSWORD) {
   await check('清理本次新建的测试文章', async () => {
     const cookies = await context.cookies();
     const csrf = decodeURIComponent(
-      cookies.find(c => c.name === 'csrf_token')?.value ?? '',
+      cookies.find(c => c.name.endsWith('csrf_token'))?.value ?? '',
     );
     const listed = await (
       await page.request.get(`${BASE}/api/v1/articles?page_size=100`)

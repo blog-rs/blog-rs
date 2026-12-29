@@ -29,6 +29,8 @@ struct Envelope {
 
 pub enum Lookup {
     Found(Article),
+    Exists,
+    Throttled,
     Missing,
     Moved(String),
     Unavailable,
@@ -41,13 +43,31 @@ pub fn valid_slug(slug: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-pub fn route(path: &str) -> Option<(&str, &str)> {
-    let (prefix, slug) = path.split_once("/articles/")?;
-    (matches!(prefix, "" | "/en") && valid_slug(slug)).then_some((prefix, slug))
+#[derive(Clone, Copy)]
+pub struct Detail<'a> {
+    pub prefix: &'a str,
+    pub section: &'a str,
+    pub slug: &'a str,
 }
 
-pub async fn lookup(upstream: &str, slug: &str) -> Lookup {
-    match tokio::time::timeout(Duration::from_secs(4), fetch(upstream, slug)).await {
+pub fn route(path: &str) -> Option<Detail<'_>> {
+    let (prefix, rest) = path
+        .strip_prefix("/en/")
+        .map_or(("", path.strip_prefix('/')?), |rest| ("/en", rest));
+    let (section, slug) = rest.split_once('/')?;
+    (matches!(section, "articles" | "pages" | "categories") && valid_slug(slug)).then_some(Detail {
+        prefix,
+        section,
+        slug,
+    })
+}
+
+pub async fn lookup(
+    upstream: &str,
+    detail: Detail<'_>,
+    client: Option<std::net::IpAddr>,
+) -> Lookup {
+    match tokio::time::timeout(Duration::from_secs(4), fetch(upstream, detail, client)).await {
         Ok(Ok(result)) => result,
         _ => Lookup::Unavailable,
     }
@@ -55,17 +75,30 @@ pub async fn lookup(upstream: &str, slug: &str) -> Lookup {
 
 async fn fetch(
     upstream: &str,
-    slug: &str,
+    detail: Detail<'_>,
+    client: Option<std::net::IpAddr>,
 ) -> Result<Lookup, Box<dyn std::error::Error + Send + Sync>> {
     let stream = tokio::net::TcpStream::connect(upstream).await?;
     let (mut sender, connection) = http1::handshake(TokioIo::new(stream)).await?;
     tokio::spawn(connection);
-    let req = Request::get(format!("/api/v1/articles/{slug}"))
+    let base = format!("/api/v1/{}/", detail.section);
+    let uri = format!("{base}{}", detail.slug);
+    let mut request = if detail.section == "articles" {
+        Request::get(uri)
+    } else {
+        Request::head(uri)
+    };
+    if let Some(ip) = client {
+        request = request.header("x-forwarded-for", ip.to_canonical().to_string());
+    }
+    let req = request
         .header(header::HOST, upstream)
         .header(header::CONNECTION, "close")
         .body(Empty::<Bytes>::new())?;
     let response = sender.send_request(req).await?;
     match response.status() {
+        StatusCode::TOO_MANY_REQUESTS => Ok(Lookup::Throttled),
+        StatusCode::OK if detail.section != "articles" => Ok(Lookup::Exists),
         StatusCode::OK => {
             let bytes = Limited::new(response.into_body(), 4 * 1024 * 1024)
                 .collect()
@@ -83,8 +116,8 @@ async fn fetch(
                 .headers()
                 .get(header::LOCATION)
                 .and_then(|v| v.to_str().ok())
-                .and_then(|v| v.strip_prefix("/api/v1/articles/"))
-                .filter(|s| valid_slug(s));
+                .and_then(|v| v.strip_prefix(&base))
+                .filter(|s| valid_slug(s) && *s != detail.slug);
             Ok(target.map_or(Lookup::Unavailable, |s| Lookup::Moved(s.to_owned())))
         }
         _ => Ok(Lookup::Unavailable),
@@ -106,6 +139,8 @@ impl Lookup {
                 .map_or((StatusCode::SERVICE_UNAVAILABLE, template), |html| {
                     (StatusCode::OK, html)
                 }),
+            Self::Exists => (StatusCode::OK, template),
+            Self::Throttled => (StatusCode::TOO_MANY_REQUESTS, template),
             Self::Missing => (StatusCode::NOT_FOUND, template),
             _ => (StatusCode::SERVICE_UNAVAILABLE, template),
         }

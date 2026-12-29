@@ -55,8 +55,8 @@ pub async fn list_categories(
         r"
         SELECT c.id, c.slug::text AS slug, c.name, c.description, c.owner_id, c.parent_id,
                c.created_at, c.updated_at,
-               (SELECT count(*)::bigint FROM articles a
-                 WHERE a.category_id = c.id AND a.deleted_at IS NULL AND a.status = 'published')
+               (SELECT count(*)::bigint FROM article_reads a
+                 WHERE a.category_id = c.id AND a.deleted_at IS NULL AND a.is_public)
                  AS article_count
         FROM categories c
         WHERE c.deleted_at IS NULL
@@ -116,8 +116,8 @@ pub async fn find_category(pool: &PgPool, id: Uuid) -> Result<Option<CategoryRow
         r"
         SELECT c.id, c.slug::text AS slug, c.name, c.description, c.owner_id, c.parent_id,
                c.created_at, c.updated_at,
-               (SELECT count(*)::bigint FROM articles a
-                 WHERE a.category_id = c.id AND a.deleted_at IS NULL AND a.status = 'published')
+               (SELECT count(*)::bigint FROM article_reads a
+                 WHERE a.category_id = c.id AND a.deleted_at IS NULL AND a.is_public)
                  AS article_count
         FROM categories c
         WHERE c.id = $1 AND c.deleted_at IS NULL
@@ -142,8 +142,8 @@ pub async fn find_category_by_slug(
         r"
         SELECT c.id, c.slug::text AS slug, c.name, c.description, c.owner_id, c.parent_id,
                c.created_at, c.updated_at,
-               (SELECT count(*)::bigint FROM articles a
-                 WHERE a.category_id = c.id AND a.deleted_at IS NULL AND a.status = 'published')
+               (SELECT count(*)::bigint FROM article_reads a
+                 WHERE a.category_id = c.id AND a.deleted_at IS NULL AND a.is_public)
                  AS article_count
         FROM categories c
         WHERE c.slug = $1 AND c.deleted_at IS NULL

@@ -2,7 +2,9 @@ use super::AuthError;
 
 /// 密码最小长度（规格书 §7.3）。
 pub const MIN_PASSWORD_LEN: usize = 12;
-const MAX_PASSWORD_BYTES: usize = 4096;
+/// 密码最大字节数。登录与改密路径同样按这个上限拒绝超长输入，
+/// 避免把任意长度的字节交给密码哈希（DoS 面）。
+pub const MAX_PASSWORD_BYTES: usize = 4096;
 
 /// 用户名规则（与数据库 CHECK 保持一致）。
 pub const USERNAME_PATTERN_DESC: &str = "3-32 chars of a-z, 0-9, _ or -";

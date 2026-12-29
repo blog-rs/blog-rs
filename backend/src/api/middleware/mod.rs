@@ -27,6 +27,9 @@ pub async fn timeout(State(duration): State<Duration>, request: Request, next: N
     }
 }
 
+mod observe;
+pub(crate) use observe::observe;
+
 mod exploit;
 pub use exploit::*;
 
@@ -36,6 +39,7 @@ pub use origin::*;
 mod response_headers;
 pub use response_headers::*;
 
+mod ci;
 mod rate_limit;
 pub use rate_limit::*;
 

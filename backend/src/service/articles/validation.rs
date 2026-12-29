@@ -45,7 +45,8 @@ pub(super) async fn validate_content(
 
 /// slug 规则（与数据库 CHECK 一致）。
 pub(super) fn validate_slug(slug: &str) -> Result<(), ArticleError> {
-    let ok = (1..=128).contains(&slug.len())
+    let ok = Uuid::parse_str(slug).is_err()
+        && (1..=128).contains(&slug.len())
         && slug
             .chars()
             .next()
@@ -59,7 +60,9 @@ pub(super) fn validate_slug(slug: &str) -> Result<(), ArticleError> {
     }
     Err(ArticleError::Validation {
         field: "slug",
-        message: "must be 1-128 chars of a-z, 0-9 or -, starting with a letter or digit".to_owned(),
+        message:
+            "must be 1-128 chars of a-z, 0-9 or -, starting with a letter or digit and not a UUID"
+                .to_owned(),
     })
 }
 

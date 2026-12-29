@@ -38,7 +38,12 @@ const keys = computed(() => Object.keys(draft.value));
 
 /** 只读键：security.* 与 eol.safe_mode_strict。 */
 function isReadonly(key: string): boolean {
-  return key.startsWith('security.') || key === 'eol.safe_mode_strict';
+  return (
+    key.startsWith('security.') ||
+    key === 'eol.safe_mode_strict' ||
+    (key === 'site.base_url' &&
+      draft.value['security.site_url_managed'] === true)
+  );
 }
 
 const editableKeys = computed(() => keys.value.filter(key => !isReadonly(key)));

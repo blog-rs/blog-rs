@@ -8,6 +8,8 @@ from pathlib import Path
 import sys
 import tarfile
 
+APP_MANIFEST = Path(__file__).resolve().parents[1] / "frontend" / "package.json"
+
 # The apko config schema has no Docker HEALTHCHECK or EXPOSE fields.
 SERVICES = {
     "backend": ("/usr/local/bin/blog-backend", "10001", 20),
@@ -21,7 +23,7 @@ def runtime_config(image, service):
     config = image["config"]
     if config["Entrypoint"] != [entrypoint] or config["User"] != uid:
         raise ValueError("Unexpected apko entrypoint or user")
-    version = json.loads(Path("frontend/package.json").read_text())["version"]
+    version = json.loads(APP_MANIFEST.read_text(encoding="utf-8"))["version"]
     if config["Labels"]["org.opencontainers.image.version"] != version:
         raise ValueError("Image version differs from application version")
     config["User"] = f"{uid}:{uid}"

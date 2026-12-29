@@ -3,6 +3,7 @@
 # Build hardened backend and frontend images and verify security evidence.
 
 set -euo pipefail
+export TRIVY_DISABLE_TELEMETRY=true TRIVY_SKIP_VERSION_CHECK=true
 
 CONTAINER_TO_CLEAN=''
 WORK_DIR=''

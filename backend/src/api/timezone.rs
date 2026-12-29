@@ -133,7 +133,10 @@ fn localize(value: &mut Value, zone: &TimeZone) {
 
 async fn user_zone(state: &AppState, cookie: Option<HeaderValue>) -> Option<TimeZone> {
     let cookie = cookie.as_ref()?.to_str().ok()?;
-    let access = cookies::get_cookie(cookie, cookies::CookieKind::AccessToken.name())?;
+    let access = cookies::get_cookie(
+        cookie,
+        cookies::CookieKind::AccessToken.name(state.config().auth.cookie_secure),
+    )?;
     let claims = state.auth().verify_access_token(&access).ok()?;
     let user = state
         .auth()

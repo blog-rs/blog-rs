@@ -1,11 +1,12 @@
 name: Rebuild site (real backend)
 
 # 定时或手动从真实后端抓取数据构建。定时任务排队时可能延后。
-# 后端访问失败时构建会失败，不发布空站。
+# 只有两个地址都没配置时才启动临时后端。已配置的站点不可达或为空时仍然失败。
 
-# 需要在仓库里配置：
+# 生产构建使用以下仓库配置
 #   - Secret `BLOG_API_ORIGIN`      构建期抓取后端用的绝对地址
 #   - Secret `BLOG_SITE_URL`        （可选）兜底；构建前会优先取后端 site.base_url
+#   - Secret `BLOG_CI_TOKEN`        （可选）仅构建进程持有的 64 位十六进制随机值
 #   - Secret `DEPLOY_WEBHOOK_URL`   （可选）构建成功后通知网关侧发布
 
 on:
@@ -29,7 +30,88 @@ env:
   ASTRO_TELEMETRY_DISABLED: "1"
 
 jobs:
+  choose:
+    name: Select the configured API or a disposable backend
+    runs-on: ubuntu-latest
+    outputs:
+      target: ${{ steps.select.outputs.target }}
+    steps:
+      - id: select
+        env:
+          HAS_SITE: ${{ secrets.BLOG_API_ORIGIN != '' || secrets.BLOG_SITE_URL != '' }}
+        run: |
+          if [[ "$HAS_SITE" == true ]]; then
+            echo "target=production" >> "$GITHUB_OUTPUT"
+          else
+            echo "target=test" >> "$GITHUB_OUTPUT"
+            echo "No configured origin. Building a test-only site without deployment." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  test-site:
+    name: Test-only rebuild with Axum, Pingora, PostgreSQL and Valkey
+    needs: choose
+    if: needs.choose.outputs.target == 'test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: blog
+          POSTGRES_PASSWORD: blog
+          POSTGRES_DB: blog
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U blog -d blog"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@1.99.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            backend -> target
+            frontend/gateway -> target
+      - run: pnpm install --frozen-lockfile
+      - run: cargo build --locked --manifest-path gateway/Cargo.toml
+      - name: Migrate, seed, check settings and published content, then build through Pingora
+        working-directory: backend
+        env:
+          DATABASE_URL: postgres://blog:blog@127.0.0.1:5432/blog
+          BLOG_TEST_VALKEY_URL: redis://127.0.0.1:6379/0
+        run: |
+          cargo test --locked --features real-e2e --test permission_writes \
+            browser::rebuild_site -- --exact --ignored --nocapture
+      - name: Enforce the same size budgets for test output
+        run: |
+          test -s dist-test-only/app/index.html
+          test -s dist-test-only/en/app/index.html
+          node scripts/check-budgets.mjs --test-only
+      - name: Upload a temporary test site without invoking any deployment hook
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-test-only
+          path: frontend/dist-test-only
+          if-no-files-found: error
+          retention-days: 1
+
   rebuild:
+    needs: choose
+    if: needs.choose.outputs.target == 'production'
     name: build against real backend
     runs-on: ubuntu-latest
     steps:
@@ -47,6 +129,7 @@ jobs:
       - name: 从后端取站点地址（单一真源）
         env:
           BLOG_API_ORIGIN: ${{ secrets.BLOG_API_ORIGIN }}
+          BLOG_CI_TOKEN: ${{ secrets.BLOG_CI_TOKEN }}
           BLOG_SITE_URL: ${{ secrets.BLOG_SITE_URL }}
         run: node scripts/fetch-site-url.mjs
 
@@ -54,8 +137,8 @@ jobs:
         env:
           BLOG_DATA_SOURCE: api
           BLOG_ENV: prod
-          BLOG_SITE_URL: ${{ secrets.BLOG_SITE_URL }}
           BLOG_API_ORIGIN: ${{ secrets.BLOG_API_ORIGIN }}
+          BLOG_CI_TOKEN: ${{ secrets.BLOG_CI_TOKEN }}
         run: node scripts/assert-site.mjs
 
       - name: 构建（真实后端；抓不到就失败）
@@ -63,6 +146,7 @@ jobs:
           BLOG_DATA_SOURCE: api
           BLOG_ENV: prod
           BLOG_API_ORIGIN: ${{ secrets.BLOG_API_ORIGIN }}
+          BLOG_CI_TOKEN: ${{ secrets.BLOG_CI_TOKEN }}
         run: pnpm build
 
       - name: 体积预算
@@ -73,6 +157,7 @@ jobs:
         with:
           name: dist-production
           path: frontend/dist
+          if-no-files-found: error
 
       - name: 通知网关侧发布（可选）
         env:

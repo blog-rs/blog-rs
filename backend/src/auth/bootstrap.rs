@@ -39,6 +39,9 @@ pub const DEFAULT_ROTATE_SECS: u64 = 300;
 /// bootstrap token 相关错误。
 #[derive(Debug, thiserror::Error)]
 pub enum BootstrapError {
+    /// No more tokens may be issued after initial setup.
+    #[error("bootstrap has already completed")]
+    Completed,
     /// 写 token 文件失败。
     #[error("failed to write bootstrap token file: {0}")]
     WriteFile(String),
@@ -121,6 +124,14 @@ impl BootstrapTokenStore {
     /// 写文件失败时返回错误。注意：**写文件失败不应导致启动失败**，
     /// 调用方应当记录 ERROR 并继续（否则运维连服务都起不来，更拿不到令牌）。
     pub fn rotate(&self) -> Result<String, BootstrapError> {
+        // Serialize the file change with complete(). A late tick must not recreate
+        // the token after the setup transaction has removed it.
+        let mut guard = self.rounds.write().map_err(|_| {
+            BootstrapError::WriteFile("bootstrap token lock is unavailable".to_owned())
+        })?;
+        if self.is_completed() {
+            return Err(BootstrapError::Completed);
+        }
         let token = Self::generate();
         let round = Round {
             token: token.clone(),
@@ -129,9 +140,7 @@ impl BootstrapTokenStore {
 
         write_token_file(&self.token_file, &token)?;
 
-        if let Ok(mut guard) = self.rounds.write() {
-            *guard = Some(round);
-        }
+        *guard = Some(round);
 
         Ok(token)
     }
@@ -144,12 +153,7 @@ impl BootstrapTokenStore {
         if !self.log_token {
             return;
         }
-        let Some(token) = self
-            .rounds
-            .read()
-            .ok()
-            .and_then(|r| r.as_ref().map(|r| r.token.clone()))
-        else {
+        let Some(token) = self.current() else {
             return;
         };
 
@@ -291,10 +295,11 @@ pub fn read_token_file(path: &Path) -> Result<String, BootstrapError> {
 pub fn spawn_rotation(store: Arc<BootstrapTokenStore>) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         // 首轮立即生成，保证文件在启动后马上可用
-        if let Err(error) = store.rotate() {
-            tracing::error!(error = %error, "failed to write bootstrap token; /setup will be unavailable");
+        match store.rotate() {
+            Ok(_) => store.announce(),
+            Err(BootstrapError::Completed) => return,
+            Err(error) => tracing::error!(%error, "failed to write initial bootstrap token"),
         }
-        store.announce();
 
         let mut ticker = tokio::time::interval(store.rotate_every());
         // 第一次 tick 会立即触发，跳过它（上面已经轮转过一次）
@@ -308,6 +313,7 @@ pub fn spawn_rotation(store: Arc<BootstrapTokenStore>) -> tokio::task::JoinHandl
             }
             match store.rotate() {
                 Ok(_) => store.announce(),
+                Err(BootstrapError::Completed) => return,
                 Err(error) => {
                     // 轮转失败不终止任务：可能是磁盘临时问题，下一轮会重试
                     tracing::error!(error = %error, "bootstrap token rotation failed; will retry");

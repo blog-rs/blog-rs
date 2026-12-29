@@ -1,4 +1,5 @@
 use super::pagination;
+use crate::api::dto::responses as wire;
 use crate::api::handlers::Query;
 use crate::api::json;
 use crate::api::state::AppState;
@@ -32,7 +33,13 @@ pub struct LimitQuery {
 }
 
 /// `GET /api/v1/categories`
-#[utoipa::path(get, path = "/api/v1/categories", tag = "categories", params(LimitQuery), responses((status = 200, description = "Categories")))]
+#[utoipa::path(
+    get,
+    path = "/api/v1/categories",
+    tag = "categories",
+    params(LimitQuery),
+    responses((status = 200, description = "Categories", body = wire::Paged<wire::CategoryData>))
+)]
 pub async fn list_categories(
     State(state): State<AppState>,
     Query(query): Query<LimitQuery>,
@@ -68,11 +75,14 @@ pub async fn list_categories(
     path = "/api/v1/categories/{key}",
     tag = "categories",
     params(("key" = String, Path, description = "Slug or id")),
-    responses((status = 200, description = "Category"))
+    responses((status = 200, description = "Category", body = wire::ApiResponse<wire::CategoryData>), (status=404,description="Not found",body=crate::error::ProblemDetails))
 )]
 pub async fn get_category(State(state): State<AppState>, Path(key): Path<String>) -> Response {
     let found = if let Ok(id) = Uuid::parse_str(&key) {
-        catalog::find_category(state.db(), id).await
+        match catalog::find_category(state.db(), id).await {
+            Ok(None) => catalog::find_category_by_slug(state.db(), &key).await,
+            result => result,
+        }
     } else {
         catalog::find_category_by_slug(state.db(), &key).await
     };

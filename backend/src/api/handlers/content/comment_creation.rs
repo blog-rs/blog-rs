@@ -1,4 +1,5 @@
 use super::{present_comment, resolve_article};
+use crate::api::dto::responses as wire;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
 use crate::api::{idempotency, json};
@@ -9,7 +10,6 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -35,7 +35,7 @@ pub struct CommentBody {
         ("Idempotency-Key" = Option<String>, Header, description = "Key for replay of this request")
     ),
     request_body = CommentBody,
-    responses((status = 201, description = "Created"), (status = 409, description = "Idempotency key conflict"))
+    responses((status = 201, description = "Created", body = wire::ApiResponse<wire::CommentData>), (status = 409, description = "Idempotency key conflict"))
 )]
 pub async fn create_comment(
     State(state): State<AppState>,
@@ -73,7 +73,7 @@ async fn try_create_comment(
     }
     let article = resolve_article(&mut *tx, key)
         .await?
-        .filter(|row| row.is_publicly_visible(Timestamp::now()))
+        .filter(repo::articles::ArticleRow::is_publicly_visible)
         .ok_or(AppError::NotFound)?;
     if !article.allow_comment {
         return Err(AppError::forbidden("comments are closed on this article"));

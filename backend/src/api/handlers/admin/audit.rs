@@ -1,4 +1,5 @@
 use super::{LimitQuery, authorization, finish_page};
+use crate::api::dto::responses as wire;
 use crate::api::handlers::Query;
 use crate::api::json;
 use crate::api::middleware::auth::CurrentUser;
@@ -24,7 +25,7 @@ use serde_json::json;
         ("cursor" = Option<String>, Query, description = "Cursor from the previous page"),
         ("sort" = Option<String>, Query, description = "Supported order: created_at:desc")
     ),
-    responses((status = 200, description = "Audit log"))
+    responses((status = 200, description = "Audit log", body = wire::Paged<wire::AuditRecord>))
 )]
 pub async fn list_audit(
     State(state): State<AppState>,

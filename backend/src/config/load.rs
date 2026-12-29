@@ -58,6 +58,8 @@ impl Config {
         )?);
 
         Ok(HttpConfig {
+            ci_token_sha256: opt_env("BLOG_CI_TOKEN_SHA256").map(Secret::new),
+            ci_reads_per_minute: u32_env("BLOG_CI_READS_PER_MINUTE", 1200)?,
             bind,
             // 2 MiB 图片加上 multipart 边界，默认放到 3 MiB。可用环境变量再收紧。
             body_limit_bytes: usize_env("BLOG_HTTP_BODY_LIMIT_BYTES", 3 * 1024 * 1024)?,
@@ -110,6 +112,14 @@ impl Config {
         Ok(TelemetryConfig {
             log_format,
             log_filter: env_or("BLOG_LOG_FILTER", "info,blog_backend=debug,tower_http=info"),
+            metrics_bind: opt_env("BLOG_METRICS_BIND")
+                .map(|v| {
+                    v.parse::<SocketAddr>().map_err(|e| ConfigError::Invalid {
+                        key: "BLOG_METRICS_BIND".to_owned(),
+                        reason: e.to_string(),
+                    })
+                })
+                .transpose()?,
             metrics_token: opt_env("BLOG_METRICS_TOKEN").map(Secret::new),
             metrics_allow_unauthenticated: bool_env("BLOG_METRICS_ALLOW_UNAUTHENTICATED", false)?,
         })
@@ -139,7 +149,10 @@ impl Config {
             smtp_username: Secret::new(env_or("BLOG_SMTP_USERNAME", "")),
             smtp_password: Secret::new(env_or("BLOG_SMTP_PASSWORD", "")),
             smtp_from: env_or("BLOG_SMTP_FROM", "blog@localhost"),
-            public_base_url: env_or("BLOG_PUBLIC_BASE_URL", "http://127.0.0.1:4321"),
+            public_base_url: env_or("BLOG_PUBLIC_BASE_URL", "http://127.0.0.1:4321")
+                .trim_end_matches('/')
+                .to_owned(),
+            public_base_url_managed: opt_env("BLOG_PUBLIC_BASE_URL").is_some(),
             // dev 下不能开 Secure，否则 http://localhost 收不到 Cookie
             cookie_secure: bool_env("BLOG_COOKIE_SECURE", !dev_mode)?,
         })
@@ -221,6 +234,9 @@ impl Config {
 
     fn load_eol() -> Result<EolConfig> {
         Ok(EolConfig {
+            pushgateway_url: opt_env("BLOG_EOL_PUSHGATEWAY_URL"),
+            pushgateway_token: opt_env("BLOG_EOL_PUSHGATEWAY_TOKEN").map(Secret::new),
+            monitoring_site: env_or("BLOG_MONITORING_SITE", "blog"),
             allow_stale_cache: bool_env("BLOG_EOL_ALLOW_STALE_CACHE", false)?,
             cache_dir: PathBuf::from(env_or("BLOG_EOL_CACHE_DIR", "./run/eol-cache")),
             connect_timeout_secs: u64_env("BLOG_EOL_CONNECT_TIMEOUT_SECS", 3)?,

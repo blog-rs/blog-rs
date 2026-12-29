@@ -2,7 +2,8 @@
  * §7 用例 2（不可跳过）：**CSRF 缺失必须失败，且界面能给出可读提示**。
  *
  * 双层含义：
- * 1. 带 `csrf_token` Cookie 时，写请求必须带上 `X-CSRF-Token`（双提交）；
+ * 1. 带 CSRF Cookie（`__Host-csrf_token`，dev 下为 `csrf_token`）时，
+ *    写请求必须带上 `X-CSRF-Token`（双提交）；
  * 2. Cookie 缺失时，写请求在**本地**就被拒绝（不发出去），并映射成
  *    `errors.csrfMissing` 这条可读文案 —— 而不是把后端的英文 `detail` 抛给用户。
  *
@@ -61,7 +62,7 @@ describe('CSRF 双提交', () => {
     }
   });
 
-  it('缺少 csrf_token Cookie 时，写请求在本地被阻断，且不发网络请求', async () => {
+  it('缺少 CSRF Cookie 时，写请求在本地被阻断，且不发网络请求', async () => {
     const mock = installFetchMock(() => jsonResponse({data: {}, meta: {}}), {
       csrfToken: null,
     });
@@ -72,6 +73,24 @@ describe('CSRF 双提交', () => {
     // 关键：请求根本没有发出去
     expect(mock.requests).toHaveLength(0);
     mock.restore();
+  });
+
+  it('两个 Cookie 名字都读，`__Host-` 前缀优先', async () => {
+    const mock = installFetchMock(() => jsonResponse({data: {}, meta: {}}));
+    try {
+      apiClientOptions.readCookie = name =>
+        name === '__Host-csrf_token' ? 'prefixed' : 'legacy';
+      await apiFetch('/articles', {method: 'POST', body: {}});
+      expect(mock.requests[0]?.headers.get('X-CSRF-Token')).toBe('prefixed');
+
+      // 只有旧名字（dev 模式，或带前缀的那个还没下发）时退回旧名字。
+      apiClientOptions.readCookie = name =>
+        name === 'csrf_token' ? 'legacy' : null;
+      await apiFetch('/articles', {method: 'POST', body: {}});
+      expect(mock.requests[1]?.headers.get('X-CSRF-Token')).toBe('legacy');
+    } finally {
+      mock.restore();
+    }
   });
 
   it('CSRF 缺失的错误映射成可读文案（不是后端 detail）', async () => {

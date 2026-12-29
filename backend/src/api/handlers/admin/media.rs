@@ -1,4 +1,5 @@
 use super::{LimitQuery, finish_page, media_dir};
+use crate::api::dto::responses as wire;
 use crate::api::handlers::Query;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
@@ -37,7 +38,7 @@ pub(super) fn present_media(row: &catalog::MediaRow) -> Value {
         ("cursor" = Option<String>, Query, description = "Cursor from the previous page"),
         ("sort" = Option<String>, Query, description = "Supported order: created_at:desc")
     ),
-    responses((status = 200, description = "Media"))
+    responses((status = 200, description = "Media", body = wire::Paged<wire::MediaData>))
 )]
 pub async fn list_media(
     State(state): State<AppState>,
@@ -69,7 +70,13 @@ pub async fn list_media(
     path = "/api/v1/media/{id}",
     tag = "media",
     params(("id" = Uuid, Path, description = "Media id")),
-    responses((status = 200, description = "Image bytes"))
+    responses((status = 200, description = "Image bytes", content(
+        (wire::ImageBytes = "image/jpeg"),
+        (wire::ImageBytes = "image/png"),
+        (wire::ImageBytes = "image/webp"),
+        (wire::ImageBytes = "image/gif"),
+        (wire::ImageBytes = "image/avif")
+    )))
 )]
 pub async fn get_media(
     State(state): State<AppState>,
@@ -118,7 +125,7 @@ pub async fn get_media(
     path = "/api/v1/media/{id}",
     tag = "media",
     params(("id" = Uuid, Path, description = "Media id")),
-    responses((status = 200, description = "Deleted"))
+    responses((status = 200, description = "Deleted", body = wire::ApiResponse<wire::Deleted>))
 )]
 pub async fn delete_media(
     State(state): State<AppState>,

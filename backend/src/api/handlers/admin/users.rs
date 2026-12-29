@@ -1,4 +1,5 @@
 use super::{LimitQuery, finish_page};
+use crate::api::dto::responses as wire;
 use crate::api::handlers::Query;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
@@ -46,7 +47,7 @@ fn user_json(user: &repo::users::UserRow, permissions: Option<Permissions>) -> V
         ("cursor" = Option<String>, Query, description = "Cursor from the previous page"),
         ("sort" = Option<String>, Query, description = "Supported order: created_at:desc")
     ),
-    responses((status = 200, description = "Users"))
+    responses((status = 200, description = "Users", body = wire::Paged<wire::ManagedUser>))
 )]
 pub async fn list_users(
     State(state): State<AppState>,
@@ -78,7 +79,7 @@ pub async fn list_users(
     path = "/api/v1/users/{id}",
     tag = "users",
     params(("id" = Uuid, Path, description = "User id")),
-    responses((status = 200, description = "User"))
+    responses((status = 200, description = "User", body = wire::ApiResponse<wire::ManagedUser>))
 )]
 pub async fn get_user(
     State(state): State<AppState>,

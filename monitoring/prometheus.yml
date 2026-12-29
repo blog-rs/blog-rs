@@ -1,0 +1,41 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 5s
+  evaluation_interval: 15s
+
+rule_files:
+  - blog.rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  - job_name: blog-backend
+    authorization:
+      credentials_file: /run/secrets/blog_metrics_token
+    follow_redirects: false
+    static_configs:
+      - targets: ['backend:9464']
+        labels: {blog_site: blog}
+  - job_name: blog-gateway
+    authorization:
+      credentials_file: /run/secrets/blog_metrics_token
+    follow_redirects: false
+    static_configs:
+      - targets: ['frontend:9465']
+        labels: {blog_site: blog}
+  - job_name: blog-pushgateway
+    honor_labels: true
+    static_configs:
+      - targets: ['pushgateway:9091']
+        labels: {blog_site: blog}
+  - job_name: blog-alertmanager
+    static_configs:
+      - targets: ['alertmanager:9093']
+        labels: {blog_site: blog}
+  - job_name: blog-prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+        labels: {blog_site: blog}

@@ -1,3 +1,4 @@
+use super::ci;
 use crate::api::AppState;
 use crate::api::handlers::setup::client_ip;
 use crate::error::AppError;
@@ -17,7 +18,27 @@ pub async fn rate_limit_auth(
 ) -> Response {
     let path = request.uri().path();
     let method = request.method();
-    let Some((bucket, limit)) = request_limit(method, path) else {
+    let cfg = &state.config().http;
+    let digest = cfg
+        .ci_token_sha256
+        .as_ref()
+        .map(crate::config::Secret::expose);
+    if let Some(hash) = digest
+        && ci::verified(method, path, request.headers(), digest)
+    {
+        // The credential, not the client IP, determines this cluster-wide key.
+        let key = format!("http:rate:ci-read:{}", &hash[..16]);
+        return match rate_limit_key(&state, &key, "ci-read", i64::from(cfg.ci_reads_per_minute))
+            .await
+        {
+            Ok(()) => next.run(request).await,
+            Err(error) => error.into_response(),
+        };
+    }
+    let invalid = request.headers().contains_key(ci::HEADER);
+    let Some((bucket, limit)) =
+        request_limit(method, path).or_else(|| invalid.then_some(("ci-invalid", 60)))
+    else {
         return next.run(request).await;
     };
     let peer = request
@@ -26,6 +47,10 @@ pub async fn rate_limit_auth(
         .map(|peer| peer.0);
     if let Err(error) = rate_limit_ip(&state, request.headers(), peer, bucket, limit).await {
         return error.into_response();
+    }
+    if invalid {
+        metrics::counter!("blog_security_rejections_total", "reason" => "ci_invalid").increment(1);
+        return AppError::forbidden("invalid CI credential or scope").into_response();
     }
     next.run(request).await
 }
@@ -39,12 +64,26 @@ pub(crate) async fn rate_limit_ip(
 ) -> Result<(), AppError> {
     let ip = client_ip(headers, state, peer).unwrap_or_else(|| "unknown".to_owned());
     let key = format!("http:rate:{bucket}:{ip}");
+    rate_limit_key(state, &key, bucket, limit).await
+}
+
+async fn rate_limit_key(
+    state: &AppState,
+    key: &str,
+    bucket: &str,
+    limit: i64,
+) -> Result<(), AppError> {
     let window = Duration::from_secs(60);
-    match state.kv().incr_by(&key, 1, window).await {
+    match state.kv().incr_by(key, 1, window).await {
         Ok(count) if count <= limit => Ok(()),
-        Ok(_) => Err(AppError::RateLimited {
-            retry_after_secs: window.as_secs(),
-        }),
+        Ok(_) => {
+            // Only fixed bucket names or the allowlisted exact authentication routes.
+            metrics::counter!("blog_rate_limit_rejections_total", "bucket" => bucket.to_owned())
+                .increment(1);
+            Err(AppError::RateLimited {
+                retry_after_secs: window.as_secs(),
+            })
+        }
         Err(error) => Err(AppError::Internal(error.into())),
     }
 }

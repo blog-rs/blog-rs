@@ -92,7 +92,7 @@ export function assertDataSourceAllowed() {
 export function resolveSiteUrl() {
   const fromEnv = (process.env.BLOG_SITE_URL ?? '').trim();
   if (fromEnv) {
-    return stripTrailingSlash(fromEnv);
+    return httpOrigin(fromEnv, 'BLOG_SITE_URL');
   }
 
   if (resolveDeployEnv() === 'prod') {
@@ -102,7 +102,7 @@ export function resolveSiteUrl() {
   }
   const fromFixtures = readFixtureSetting('site.base_url');
   if (fromFixtures) {
-    return stripTrailingSlash(fromFixtures);
+    return httpOrigin(fromFixtures, 'site.base_url');
   }
   return 'http://localhost:4321';
 }
@@ -119,12 +119,12 @@ export function resolveDevProxy() {
 export function resolveApiOrigin() {
   const origin = (process.env.BLOG_API_ORIGIN ?? '').trim();
   if (origin) {
-    return stripTrailingSlash(origin);
+    return httpOrigin(origin, 'BLOG_API_ORIGIN');
   }
   // 同源部署下，构建期通常也在网关后面，允许直接用站点地址。
   const siteUrl = (process.env.BLOG_SITE_URL ?? '').trim();
   if (siteUrl) {
-    return stripTrailingSlash(siteUrl);
+    return httpOrigin(siteUrl, 'BLOG_SITE_URL');
   }
   return '';
 }
@@ -157,7 +157,19 @@ function readFixtureSetting(key) {
   }
 }
 
-/** @param {string} value */
-function stripTrailingSlash(value) {
-  return value.replace(/\/+$/, '');
+/** @param {unknown} value @param {string} key */
+export function httpOrigin(value, key) {
+  if (
+    typeof value === 'string' &&
+    /^https?:\/\/[a-z0-9.:[\]-]+\/?$/i.test(value) &&
+    URL.canParse(value)
+  ) {
+    const url = new URL(value);
+    if (url.hostname && url.hostname !== '.') {
+      return url.origin;
+    }
+  }
+  throw new Error(
+    `[blog] ${key} 必须是 HTTP(S) 站点源地址，不能包含用户信息、路径、查询参数或片段。`,
+  );
 }

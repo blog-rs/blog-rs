@@ -1,58 +1,26 @@
-/**
- * @vitest-environment jsdom
- */
-import {afterEach, describe, expect, it, vi} from 'vitest';
-
+// @vitest-environment jsdom
+import {afterEach, expect, test, vi} from 'vitest';
 import {enhanceCodeCopy} from '@/scripts/code-copy';
 
-function mountWindow(): HTMLButtonElement {
-  document.body.innerHTML = `
-    <div class="code-window">
-      <button
-        type="button"
-        hidden
-        data-code-copy="true"
-        data-copy-label="复制"
-        data-copied-label="已复制"
-        aria-label="复制"
-      >
-        <span data-code-copy-label="true">复制</span>
-      </button>
-      <pre><code>echo "Hello World!"\n</code></pre>
-    </div>
-  `;
-  const button = document.querySelector('button');
-  if (!button) {
-    throw new Error('button missing');
-  }
-  return button;
-}
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  document.body.replaceChildren();
+});
 
-describe('代码块复制', () => {
-  afterEach(() => {
-    document.body.innerHTML = '';
-    vi.useRealTimers();
+test('clipboard denial leaves code selected and provides a manual copy instruction', async () => {
+  vi.stubGlobal('navigator', {
+    clipboard: {writeText: vi.fn().mockRejectedValue(new Error('denied'))},
   });
-
-  it('启用按钮，并复制去掉末尾换行的代码', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {writeText},
-    });
-
-    const button = mountWindow();
-    enhanceCodeCopy();
-    expect(button.hidden).toBe(false);
-
-    button.click();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(writeText).toHaveBeenCalledWith('echo "Hello World!"');
-    expect(button.querySelector('[data-code-copy-label]')?.textContent).toBe(
-      '已复制',
-    );
-    expect(button.getAttribute('aria-label')).toBe('已复制');
-  });
+  document.body.innerHTML =
+    '<div class="code-window"><pre>const ok = true;</pre><button data-code-copy data-copy-label="复制" data-copied-label="已复制"><span data-code-copy-label>复制</span></button></div>';
+  enhanceCodeCopy();
+  const button = document.querySelector('button')!;
+  button.click();
+  await vi.waitFor(
+    () => expect(getSelection()?.toString()).toBe('const ok = true;'),
+    {timeout: 300},
+  );
+  expect(button.getAttribute('aria-label')).toMatch(/手动|manually/);
+  expect(button.classList.contains('is-copied')).toBe(false);
 });

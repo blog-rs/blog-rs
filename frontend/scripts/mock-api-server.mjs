@@ -9,10 +9,11 @@
  * 实现的契约以 `API.md` 为准：
  *   - 统一信封 `{ data, meta }`；列表 meta = `{ page_size, next_cursor, has_more }`；
  *   - 错误为 RFC 9457 problem+json（`application/problem+json`），422 带 `errors[]`；
- *   - Cookie 三件套：`access_token`(HttpOnly,Path=/)、
- *     `refresh_token`(HttpOnly,Path=/api/v1/auth)、`csrf_token`(非 HttpOnly,Path=/)；
+ *   - Cookie 三件套：access(HttpOnly,Path=/)、refresh(HttpOnly,Path=/api/v1/auth)、
+ *     csrf(非 HttpOnly,Path=/)。默认与生产一致：带 `Secure`，名字带 `__Host-` / `__Secure-`
+ *     前缀（`__Host-access_token` 等）；`--insecure-cookies` 切到 dev 模式的不带前缀名字；
  *   - 所有写请求（POST/PATCH/PUT/DELETE）做 CSRF 双提交校验
- *     （`X-CSRF-Token` 必须等于 `csrf_token` cookie），登录/注册/setup/2FA challenge 除外；
+ *     （`X-CSRF-Token` 必须等于 csrf cookie），登录/注册/setup/2FA challenge 除外；
  *   - `POST` 支持 `Idempotency-Key`（24h 内重放第一次结果，内存 Map）；
  *   - 真游标分页（base64url 的 `{k,id}`）+ `page_size`(默认 20/上限 100/越界 422)
  *     + `sort` 白名单（非法 422）；
@@ -673,6 +674,7 @@ function serializeCookie(name, value, opts = {}) {
     path: cookiePath = '/',
     httpOnly = false,
     sameSite = 'Strict',
+    secure = false,
     maxAge,
   } = opts;
   let out = `${name}=${encodeURIComponent(value)}; Path=${cookiePath}`;
@@ -685,8 +687,35 @@ function serializeCookie(name, value, opts = {}) {
   if (sameSite) {
     out += `; SameSite=${sameSite}`;
   }
+  if (secure) {
+    out += '; Secure';
+  }
   return out;
 }
+
+/**
+ * Cookie 名：与后端 `api/cookies.rs` 的 `CookieKind::name` 一致。
+ * 带 `Secure` 时 Path=/ 的用 `__Host-`，其余用 `__Secure-`（API.md §1.4）。
+ */
+const COOKIE_NAMES = {
+  secure: {
+    access: '__Host-access_token',
+    refresh: '__Secure-refresh_token',
+    csrf: '__Host-csrf_token',
+    challenge: '__Secure-2fa_challenge',
+  },
+  insecure: {
+    access: 'access_token',
+    refresh: 'refresh_token',
+    csrf: 'csrf_token',
+    challenge: '2fa_challenge',
+  },
+};
+
+/** 是否模拟 `Secure` Cookie（生产）。`--insecure-cookies` 切到 dev 模式的名字。 */
+let cookieSecure = true;
+const cookieName = kind =>
+  (cookieSecure ? COOKIE_NAMES.secure : COOKIE_NAMES.insecure)[kind];
 
 function createSession(userId) {
   const accessToken = `at-${randomBytes(24).toString('hex')}`;
@@ -705,31 +734,40 @@ function createSession(userId) {
 
 function sessionCookies(session) {
   return [
-    serializeCookie('access_token', session.accessToken, {
+    serializeCookie(cookieName('access'), session.accessToken, {
       httpOnly: true,
       path: '/',
+      secure: cookieSecure,
     }),
-    serializeCookie('refresh_token', session.refreshToken, {
+    serializeCookie(cookieName('refresh'), session.refreshToken, {
       httpOnly: true,
       path: `${API_PREFIX}/auth`,
+      secure: cookieSecure,
     }),
-    serializeCookie('csrf_token', session.csrfToken, {
+    serializeCookie(cookieName('csrf'), session.csrfToken, {
       httpOnly: false,
       path: '/',
+      secure: cookieSecure,
     }),
   ];
 }
 
 function clearedCookies() {
-  return [
-    serializeCookie('access_token', '', {httpOnly: true, path: '/', maxAge: 0}),
-    serializeCookie('refresh_token', '', {
-      httpOnly: true,
-      path: `${API_PREFIX}/auth`,
+  const out = [];
+  for (const kind of ['access', 'refresh', 'csrf']) {
+    const opts = {
+      httpOnly: kind !== 'csrf',
+      path: kind === 'refresh' ? `${API_PREFIX}/auth` : '/',
       maxAge: 0,
-    }),
-    serializeCookie('csrf_token', '', {httpOnly: false, path: '/', maxAge: 0}),
-  ];
+      secure: cookieSecure,
+    };
+    out.push(serializeCookie(cookieName(kind), '', opts));
+    if (cookieSecure) {
+      // 与后端 `clear_cookies` 一致：顺手过期改名之前的旧名字。
+      out.push(serializeCookie(COOKIE_NAMES.insecure[kind], '', opts));
+    }
+  }
+  return out;
 }
 
 function revokeSession(accessToken) {
@@ -774,7 +812,7 @@ function revokeOtherSessions(userId, keepAccessToken) {
 
 function authenticate(req) {
   const cookies = parseCookies(req.headers.cookie);
-  const token = cookies.get('access_token');
+  const token = cookies.get(cookieName('access'));
   if (!token) {
     return {cookies, user: null, session: null, token: null};
   }
@@ -805,7 +843,7 @@ function checkCsrf(req, cookies, routePath) {
     return;
   }
   const header = req.headers['x-csrf-token'];
-  const cookie = cookies.get('csrf_token');
+  const cookie = cookies.get(cookieName('csrf'));
   if (typeof header !== 'string' || !cookie || header !== cookie) {
     throw unauthorized('Missing or invalid CSRF token');
   }
@@ -1247,10 +1285,11 @@ route('POST', '/auth/sessions', ctx => {
       data: {status: '2fa_required', challenge_id: challengeId, methods},
       meta: {},
       cookies: [
-        serializeCookie('2fa_challenge', challengeId, {
+        serializeCookie(cookieName('challenge'), challengeId, {
           httpOnly: true,
-          path: '/',
+          path: `${API_PREFIX}/auth`,
           maxAge: 300,
+          secure: cookieSecure,
         }),
       ],
     };
@@ -1291,7 +1330,7 @@ route('POST', '/auth/sessions', ctx => {
 });
 
 route('PUT', '/auth/sessions/current', ctx => {
-  const token = ctx.cookies.get('refresh_token');
+  const token = ctx.cookies.get(cookieName('refresh'));
   if (!token) {
     throw unauthorized('Missing refresh token');
   }
@@ -1436,7 +1475,7 @@ route('DELETE', '/auth/2fa/totp', ctx => {
 });
 
 route('POST', '/auth/2fa/email-codes', ctx => {
-  const challengeId = ctx.cookies.get('2fa_challenge');
+  const challengeId = ctx.cookies.get(cookieName('challenge'));
   const challenge = challengeId ? challenges.get(challengeId) : null;
   if (!challenge) {
     throw unauthorized('Missing or expired 2FA challenge');
@@ -1445,7 +1484,7 @@ route('POST', '/auth/2fa/email-codes', ctx => {
 });
 
 route('POST', '/auth/2fa/challenges', ctx => {
-  const challengeId = ctx.cookies.get('2fa_challenge');
+  const challengeId = ctx.cookies.get(cookieName('challenge'));
   const challenge = challengeId ? challenges.get(challengeId) : null;
   if (!challenge || challenge.expiresAt < Date.now()) {
     throw unauthorized('Missing or expired 2FA challenge');
@@ -1491,10 +1530,11 @@ route('POST', '/auth/2fa/challenges', ctx => {
     meta: {},
     cookies: [
       ...sessionCookies(session),
-      serializeCookie('2fa_challenge', '', {
+      serializeCookie(cookieName('challenge'), '', {
         httpOnly: true,
-        path: '/',
+        path: `${API_PREFIX}/auth`,
         maxAge: 0,
+        secure: cookieSecure,
       }),
     ],
   };
@@ -1584,6 +1624,12 @@ function slugify(title) {
     .replace(/^-+|-+$/g, '')
     .slice(0, 96);
   return base || `post-${Date.now().toString(36)}`;
+}
+
+function uuidSlug(slug) {
+  return /^(?:[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(
+    slug,
+  );
 }
 
 function validSlug(slug) {
@@ -1744,11 +1790,14 @@ route('POST', '/articles', ctx => {
   if (typeof body.title !== 'string' || body.title.trim() === '') {
     errors.push({field: 'title', message: 'must not be empty'});
   }
+  const derived = slugify(body.title);
   const slug =
-    body.slug === undefined || body.slug === null
-      ? slugify(body.title)
+    body.slug == null
+      ? uuidSlug(derived)
+        ? `post-${derived}`
+        : derived
       : String(body.slug);
-  if (!validSlug(slug)) {
+  if (!validSlug(slug) || uuidSlug(slug)) {
     errors.push({
       field: 'slug',
       message:
@@ -1838,10 +1887,7 @@ route('POST', '/articles', ctx => {
 route('PATCH', '/articles/:key', ctx => {
   requireAuth(ctx);
   const found = findArticle(ctx.params.key);
-  if (found.redirect) {
-    return {status: 301, redirect: `${API_PREFIX}/articles/${found.redirect}`};
-  }
-  if (!found.article) {
+  if (!found.article || found.article.slug !== ctx.params.key) {
     throw notFound();
   }
   const article = found.article;
@@ -1860,7 +1906,7 @@ route('PATCH', '/articles/:key', ctx => {
 
   if (body.slug !== undefined && String(body.slug) !== article.slug) {
     const nextSlug = String(body.slug);
-    if (!validSlug(nextSlug)) {
+    if (!validSlug(nextSlug) || uuidSlug(nextSlug)) {
       errors.push({
         field: 'slug',
         message:
@@ -1972,10 +2018,7 @@ route('PATCH', '/articles/:key', ctx => {
 route('DELETE', '/articles/:key', ctx => {
   requireAuth(ctx);
   const found = findArticle(ctx.params.key);
-  if (found.redirect) {
-    return {status: 301, redirect: `${API_PREFIX}/articles/${found.redirect}`};
-  }
-  if (!found.article) {
+  if (!found.article || found.article.slug !== ctx.params.key) {
     throw notFound();
   }
   const article = found.article;
@@ -2026,7 +2069,7 @@ function articleTransition(ctx, nextStatus) {
     },
   );
   return {
-    ...envelope(localize(articleDetail(article), ctx.tz)),
+    ...envelope({status: article.status}),
     headers: {Vary: 'Cookie, X-Timezone'},
   };
 }
@@ -2034,10 +2077,37 @@ function articleTransition(ctx, nextStatus) {
 route('PUT', '/articles/:key/status', ctx => {
   const target = String(ctx.body?.status ?? '');
   const current = findArticle(ctx.params.key).article;
+  if (
+    ['approved', 'rejected'].includes(target) &&
+    ctx.body?.expected_status &&
+    current &&
+    ctx.body.expected_status !== current.status
+  ) {
+    requireAdmin(ctx);
+    throw conflict('Review state changed');
+  }
+  if (target === 'rejected') {
+    requireAdmin(ctx);
+    if (!current) {
+      throw notFound();
+    }
+    if (current.status !== 'pending') {
+      throw conflict('Invalid state');
+    }
+    return articleTransition(ctx, 'draft');
+  }
   if (target === 'approved') {
     requireAdmin(ctx);
-    if (!current || current.author?.id === ctx.user.id) {
+    if (!current) {
       throw notFound();
+    }
+    if (current.author?.id === ctx.user.id) {
+      throw validationError([
+        {
+          field: 'author_id',
+          message: 'authors cannot approve their own article',
+        },
+      ]);
     }
     if (!['pending', 'draft'].includes(current.status)) {
       throw conflict('Invalid state');
@@ -2053,6 +2123,9 @@ route('PUT', '/articles/:key/status', ctx => {
   }
   if (target === 'archived') {
     requirePermission(ctx, 'article:publish');
+    if (current && !['published', 'archived'].includes(current.status)) {
+      throw conflict('Invalid state');
+    }
     return articleTransition(ctx, 'archived');
   }
   if (target === 'scheduled') {
@@ -3760,6 +3833,7 @@ function parseArgs(argv) {
     port: 8787,
     host: '127.0.0.1',
     testCredentials: true,
+    cookieSecure: true,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -3785,6 +3859,9 @@ function parseArgs(argv) {
         break;
       case '--no-test-credentials':
         options.testCredentials = false;
+        break;
+      case '--insecure-cookies':
+        options.cookieSecure = false;
         break;
       case '--help':
       case '-h':
@@ -3818,7 +3895,8 @@ function printHelp() {
   --port <n>              监听端口（0 = 随机端口，会打印实际端口）
   --host <addr>           监听地址（默认 127.0.0.1）
   --test-credentials      启用测试账号（默认启用）
-  --no-test-credentials   禁用测试账号`);
+  --no-test-credentials   禁用测试账号
+  --insecure-cookies      Cookie 不带 Secure，名字不带前缀（模拟 dev 模式）`);
 }
 
 let staticDir = null;
@@ -3836,6 +3914,7 @@ if (options.mode === 'static') {
   }
 }
 testCredentialsEnabled = options.testCredentials;
+cookieSecure = options.cookieSecure;
 if (!testCredentialsEnabled) {
   accounts.clear();
 }
@@ -3860,6 +3939,9 @@ server.listen(options.port, options.host, () => {
   );
   console.log(
     `[mock-api] 模式：${staticDir ? `static(${staticDir}) + api` : 'api-only'}`,
+  );
+  console.log(
+    `[mock-api] Cookie：${cookieSecure ? 'Secure + __Host-/__Secure- 前缀（生产）' : '无 Secure、无前缀（dev）'}`,
   );
   if (testCredentialsEnabled) {
     console.log('[mock-api] 测试账号：');

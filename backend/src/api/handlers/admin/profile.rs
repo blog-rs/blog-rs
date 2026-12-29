@@ -1,4 +1,5 @@
 use super::{authorization, updated_user};
+use crate::api::dto::responses as wire;
 use crate::api::handlers;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
@@ -12,7 +13,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 /// Editable account profile fields.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct ProfileBody {
     display_name: Option<String>,
     avatar_url: Option<String>,
@@ -22,7 +23,13 @@ pub struct ProfileBody {
 }
 
 /// `PATCH /api/v1/users/me`
-#[utoipa::path(patch, path = "/api/v1/users/me", tag = "users", responses((status = 200, description = "Updated")))]
+#[utoipa::path(
+    patch,
+    path = "/api/v1/users/me",
+    tag = "users",
+    request_body = ProfileBody,
+    responses((status = 200, description = "Updated", body = wire::ApiResponse<wire::ManagedUser>))
+)]
 pub async fn patch_me(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -41,7 +48,8 @@ pub async fn patch_me(
     path = "/api/v1/users/{id}",
     tag = "users",
     params(("id" = Uuid, Path, description = "User id")),
-    responses((status = 200, description = "Updated"))
+    request_body = ProfileBody,
+    responses((status = 200, description = "Updated", body = wire::ApiResponse<wire::ManagedUser>))
 )]
 pub async fn patch_user(
     State(state): State<AppState>,
@@ -54,7 +62,7 @@ pub async fn patch_user(
         return error.into_response();
     }
     if body.status.is_some() {
-        return authorization::field_error("status", "use PUT /api/v1/users/{id}/status instead")
+        return authorization::field_error("status", "use PUT /api/v1/users/{id}/ban instead")
             .into_response();
     }
     if id != actor.user.id

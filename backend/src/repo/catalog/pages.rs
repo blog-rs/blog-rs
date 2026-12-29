@@ -220,7 +220,7 @@ pub async fn page_slug_redirect(
         SELECT p.slug::text AS slug
         FROM slug_history h
         JOIN pages p ON p.id = h.resource_id AND p.deleted_at IS NULL
-        WHERE h.resource_type = 'page' AND h.old_slug = $1
+        WHERE h.resource_type = 'page' AND h.old_slug = $1 AND p.status = 'published'
         ",
     )
     .bind(old_slug)

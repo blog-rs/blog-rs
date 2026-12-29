@@ -1,5 +1,6 @@
 use super::authorization;
 use super::authorization::AccessChange;
+use crate::api::dto::responses as wire;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
 use crate::api::{handlers, json};
@@ -20,7 +21,7 @@ use uuid::Uuid;
     path = "/api/v1/users/{id}",
     tag = "users",
     params(("id" = Uuid, Path, description = "User id")),
-    responses((status = 200, description = "Deleted"))
+    responses((status = 200, description = "Deleted", body = wire::ApiResponse<wire::Deleted>))
 )]
 pub async fn delete_user(
     State(state): State<AppState>,
@@ -39,7 +40,7 @@ pub async fn delete_user(
 }
 
 /// Requested membership group for a user.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct GroupBody {
     group: String,
 }
@@ -50,7 +51,8 @@ pub struct GroupBody {
     path = "/api/v1/users/{id}/group",
     tag = "users",
     params(("id" = Uuid, Path, description = "User id")),
-    responses((status = 200, description = "Updated"))
+    request_body = GroupBody,
+    responses((status = 200, description = "Updated", body = wire::ApiResponse<wire::GroupResult>))
 )]
 pub async fn set_group(
     State(state): State<AppState>,
@@ -78,13 +80,20 @@ pub async fn set_group(
         Ok(tx) => tx,
         Err(error) => return AppError::Internal(anyhow::anyhow!(error)).into_response(),
     };
-    if let Err(error) = sqlx::query("UPDATE users SET group_key = $2 WHERE id = $1")
-        .bind(id)
-        .bind(group)
-        .execute(&mut *tx)
-        .await
-    {
-        return AppError::Internal(anyhow::anyhow!(error)).into_response();
+    // 软删除的用户与不存在等价：必须带 `deleted_at IS NULL`，并且按影响行数返回 404，
+    // 否则对已删除账号的写入会"成功"并留下审计记录。
+    let updated =
+        match sqlx::query("UPDATE users SET group_key = $2 WHERE id = $1 AND deleted_at IS NULL")
+            .bind(id)
+            .bind(group)
+            .execute(&mut *tx)
+            .await
+        {
+            Ok(result) => result.rows_affected(),
+            Err(error) => return AppError::Internal(anyhow::anyhow!(error)).into_response(),
+        };
+    if updated == 0 {
+        return AppError::NotFound.into_response();
     }
     if let Err(error) = repo::audit::append(
         &mut tx,
@@ -104,8 +113,9 @@ pub async fn set_group(
 }
 
 /// Replacement set of content permissions for a user.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct PermissionsBody {
+    #[schema(value_type=crate::api::dto::auth::PermissionMatrix)]
     permissions: Permissions,
 }
 
@@ -115,7 +125,8 @@ pub struct PermissionsBody {
     path = "/api/v1/users/{id}/permissions",
     tag = "users",
     params(("id" = Uuid, Path, description = "User id")),
-    responses((status = 200, description = "Replaced"))
+    request_body = PermissionsBody,
+    responses((status = 200, description = "Replaced", body = wire::ApiResponse<wire::PermissionsResult>))
 )]
 pub async fn set_permissions(
     State(state): State<AppState>,
@@ -141,7 +152,7 @@ pub async fn set_permissions(
 }
 
 /// Requested administrator status for a user.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct AdminBody {
     is_admin: bool,
 }
@@ -152,7 +163,8 @@ pub struct AdminBody {
     path = "/api/v1/users/{id}/admin",
     tag = "users",
     params(("id" = Uuid, Path, description = "User id")),
-    responses((status = 200, description = "Updated"))
+    request_body = AdminBody,
+    responses((status = 200, description = "Updated", body = wire::ApiResponse<wire::AdminResult>))
 )]
 pub async fn set_admin(
     State(state): State<AppState>,
