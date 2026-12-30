@@ -37,6 +37,8 @@ jobs:
       target: ${{ steps.select.outputs.target }}
     steps:
       - id: select
+        # This job runs before checkout, so frontend/ does not exist yet.
+        working-directory: .
         env:
           HAS_SITE: ${{ secrets.BLOG_API_ORIGIN != '' || secrets.BLOG_SITE_URL != '' }}
         run: |
