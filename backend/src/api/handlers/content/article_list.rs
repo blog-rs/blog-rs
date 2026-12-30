@@ -1,4 +1,5 @@
 use super::{actor_of, article_data, articles, pagination};
+use crate::api::dto::responses as wire;
 use crate::api::handlers::Query;
 use crate::api::json;
 use crate::api::middleware::auth::MaybeUser;
@@ -32,7 +33,7 @@ pub struct ArticleListQuery {
     path = "/api/v1/articles",
     tag = "articles",
     params(ArticleListQuery),
-    responses((status = 200, description = "Page of article summaries without Markdown"))
+    responses((status = 200, description = "Page of article summaries without Markdown", body = wire::Paged<wire::ArticleSummary>))
 )]
 pub async fn list_articles(
     State(state): State<AppState>,

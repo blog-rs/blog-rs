@@ -93,6 +93,9 @@ importers:
       '@vue/test-utils':
         specifier: ^2.5.1
         version: 2.5.1(@vue/compiler-dom@3.5.43)(@vue/server-renderer@3.5.43)(vue@3.5.43(typescript@5.9.3))
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
       es-module-lexer:
         specifier: 3.0.3
         version: 3.0.3

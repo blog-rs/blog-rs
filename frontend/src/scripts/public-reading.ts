@@ -1,3 +1,4 @@
+import {runWhenIdle} from './idle';
 import {type Locale, contentLocale, localePath} from '@/i18n';
 import {fetchArticle, fetchPage} from '@/lib/content/public-client';
 import {formatTimeField} from '@/lib/datetime';
@@ -51,7 +52,7 @@ function applyOutboundPolicy(body: Element | null): void {
   }
 }
 
-function enhanceReading(): void {
+function enhanceReading(signal: AbortSignal): void {
   applyOutboundPolicy(container().querySelector('.prose'));
   enhanceCodeCopy(container());
   container()
@@ -59,7 +60,7 @@ function enhanceReading(): void {
     .forEach(node => {
       node.hidden = false;
     });
-  scheduleBackgroundEnhancements(container());
+  scheduleBackgroundEnhancements(container(), signal);
 }
 
 function articleHeader(article: Article, language: Locale): string {
@@ -73,19 +74,25 @@ function articleHeader(article: Article, language: Locale): string {
   </header>`;
 }
 
-export async function viewArticle(slug: string): Promise<void> {
-  const article = await fetchArticle(slug);
+export async function viewArticle(
+  slug: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const article = await fetchArticle(slug, signal);
+  signal.throwIfAborted();
   if (!article) {
     return viewNotFound();
   }
   const language = contentLocale(article.locale);
-  updateCanonical(`/articles/${encodeURIComponent(article.slug)}`, language);
   const {renderArticleMarkdown} = await import('@/lib/markdown/article');
+  signal.throwIfAborted();
   const rendered = await renderArticleMarkdown(
     article.content_md ?? '',
     locale,
   );
 
+  signal.throwIfAborted();
+  updateCanonical(`/articles/${encodeURIComponent(article.slug)}`, language);
   const published = formatTimeField(article, 'published_at', locale);
   const meta = [
     published
@@ -119,20 +126,24 @@ export async function viewArticle(slug: string): Promise<void> {
        <p class="mt-10"><a href="${escapeHtml(localePath('/articles', locale))}" class="no-underline hover:underline">${escapeHtml(t('blog.article.backToArticles'))}</a></p>`,
     )}`;
 
-  enhanceReading();
+  enhanceReading(signal);
 
   void fetch(`/api/v1/articles/${encodeURIComponent(article.slug)}/views`, {
     method: 'POST',
+    signal,
     credentials: 'same-origin',
-  }).catch(() => undefined);
+  })
+    .then(response => response.arrayBuffer())
+    .catch(() => undefined);
 
-  void renderComments(article.id, article.slug, article.allow_comment);
+  void renderComments(article.id, article.slug, article.allow_comment, signal);
 }
 
 async function renderComments(
   articleId: string,
   slug: string,
   allowComment: boolean,
+  signal: AbortSignal,
 ): Promise<void> {
   const template = document.querySelector<HTMLTemplateElement>(
     '[data-comments-shell]',
@@ -163,18 +174,25 @@ async function renderComments(
     host.scrollIntoView();
   }
   const {mountComments} = await import('@/scripts/comments');
-  if (host.isConnected) {
+  if (!signal.aborted) {
     mountComments(host);
   }
 }
 
-export async function viewPage(slug: string): Promise<void> {
-  const page = await fetchPage(slug);
+export async function viewPage(
+  slug: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const page = await fetchPage(slug, signal);
+  signal.throwIfAborted();
   if (!page) {
     return viewNotFound();
   }
   const {renderArticleMarkdown} = await import('@/lib/markdown/article');
+  signal.throwIfAborted();
   const rendered = await renderArticleMarkdown(page.content_md, locale);
+  signal.throwIfAborted();
+  updateCanonical(`/pages/${encodeURIComponent(page.slug)}`);
   setHero({title: page.title});
   setLayout({split: false});
   setAside(null);
@@ -189,7 +207,7 @@ export async function viewPage(slug: string): Promise<void> {
       '',
       `<div class="prose" lang="zh-CN" data-page-body>${rendered.html}</div>`,
     )}`;
-  enhanceReading();
+  enhanceReading(signal);
 }
 
 /**
@@ -199,24 +217,28 @@ export async function viewPage(slug: string): Promise<void> {
  * 因此既不阻塞首屏，也不会在文章里没有公式/图表时白白下载。
  * 全部是浏览器侧模块（KaTeX / Mermaid / DOMPurify），不涉及任何 Node API。
  */
-export function runWhenIdle(task: () => void, timeout = 3000): void {
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(task, {timeout});
-  } else {
-    window.setTimeout(task, 200);
-  }
-}
-
-function scheduleBackgroundEnhancements(scope: HTMLElement): void {
+function scheduleBackgroundEnhancements(
+  scope: HTMLElement,
+  signal: AbortSignal,
+): void {
   runWhenIdle(() => {
+    if (signal.aborted) {
+      return;
+    }
     if (scope.querySelector('[data-tex]')) {
       void import('@/lib/markdown/math-client')
-        .then(module => module.enhanceMath(scope))
+        .then(module => {
+          if (!signal.aborted) {
+            return module.enhanceMath(scope);
+          }
+        })
         .catch(() => undefined);
     }
     if (scope.querySelector('[data-mermaid-source]')) {
       void import('@/lib/markdown/mermaid-client')
-        .then(module => module.enhanceMermaid(scope))
+        .then(module => {
+          return signal.aborted ? undefined : module.enhanceMermaid(scope);
+        })
         .catch(() => undefined);
     }
   });

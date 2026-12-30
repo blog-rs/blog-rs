@@ -4,6 +4,7 @@
  * 注入 fetch / Cookie / 幂等键生成器，避免测试依赖真实浏览器环境。
  */
 import {apiClientOptions, resetApiClient} from '@/lib/api/client';
+import {CSRF_COOKIE_NAMES} from '@/lib/api/csrf-cookie';
 
 export interface RecordedRequest {
   url: string;
@@ -88,7 +89,7 @@ export function installFetchMock(
       ? 'csrf-token-from-cookie'
       : options.csrfToken;
   apiClientOptions.readCookie = (name: string) =>
-    name === 'csrf_token' ? csrf : null;
+    (CSRF_COOKIE_NAMES as readonly string[]).includes(name) ? csrf : null;
   apiClientOptions.generateIdempotencyKey = () => 'idempotency-key-for-test';
 
   return {

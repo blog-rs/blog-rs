@@ -1,5 +1,3 @@
-use jiff::Timestamp;
-
 use super::{Actor, ArticleError, ArticleService};
 use crate::{
     perm::{Resource, Scope},
@@ -10,7 +8,7 @@ use crate::{
 };
 
 impl ArticleService {
-    /// 按 slug 取文章，并应用可见性规则。
+    /// 按 id 或 slug 取文章，并应用可见性规则。
     ///
     /// 不可见时返回 `Ok(None)`，由 handler 转成 404 —— **不是 403**。
     ///
@@ -21,12 +19,11 @@ impl ArticleService {
         actor: Option<&Actor>,
         slug: &str,
     ) -> Result<Option<repo::articles::ArticleRow>, ArticleError> {
-        let Some(article) = repo::articles::find_by_slug(self.repo.pool(), slug).await? else {
+        let Some(article) = repo::articles::find_by_key(self.repo.pool(), slug).await? else {
             return Ok(None);
         };
 
-        let now = Timestamp::now();
-        if article.is_publicly_visible(now) {
+        if article.is_publicly_visible() {
             return Ok(Some(article));
         }
 

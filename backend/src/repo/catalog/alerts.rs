@@ -28,7 +28,7 @@ pub struct AlertRow {
     pub acknowledged_by: Option<Uuid>,
 }
 
-/// 告警列表，新的在前。
+/// 仅保留非 EOL 接口。旧 EOL 记录留作归档，不能再查看或确认。
 ///
 /// # Errors
 /// 数据库错误。
@@ -42,7 +42,7 @@ pub async fn list_alerts(
         r"
         SELECT id, severity, kind, subject, message, details, created_at, acknowledged_at, acknowledged_by
         FROM alerts
-        WHERE ($2::timestamptz IS NULL OR (created_at, id) < ($2, $3))
+        WHERE kind <> 'eol' AND ($2::timestamptz IS NULL OR (created_at, id) < ($2, $3))
           AND ($4::boolean IS NULL OR (acknowledged_at IS NOT NULL) = $4)
         ORDER BY created_at DESC, id DESC
         LIMIT $1
@@ -80,7 +80,7 @@ pub async fn ack_alert(conn: &mut PgConnection, id: i64, user_id: Uuid) -> Resul
         r"
         UPDATE alerts
         SET acknowledged_at = now(), acknowledged_by = $2
-        WHERE id = $1 AND acknowledged_at IS NULL
+        WHERE id = $1 AND kind <> 'eol' AND acknowledged_at IS NULL
         ",
     )
     .bind(id)

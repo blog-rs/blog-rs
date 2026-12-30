@@ -1,4 +1,5 @@
 use super::{LimitQuery, finish_page};
+use crate::api::dto::responses as wire;
 use crate::api::handlers::Query;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
@@ -24,7 +25,7 @@ use uuid::Uuid;
         ("sort" = Option<String>, Query, description = "Supported order: created_at:desc"),
         ("resolved" = Option<bool>, Query, description = "Filter by acknowledgement")
     ),
-    responses((status = 200, description = "Alerts"))
+    responses((status = 200, description = "Non-EOL alerts", body = wire::Paged<wire::AlertData>))
 )]
 pub async fn list_alerts(
     State(state): State<AppState>,
@@ -86,10 +87,10 @@ const fn default_true() -> bool {
     patch,
     path = "/api/v1/alerts/{id}",
     tag = "alerts",
-    summary = "Acknowledge an alert",
+    summary = "Acknowledge a non-EOL alert",
     params(("id" = i64, Path, description = "Alert id")),
     request_body = Option<AlertPatchBody>,
-    responses((status = 200, description = "Acknowledged"), (status = 422, description = "Validation failed"))
+    responses((status = 200, description = "Acknowledged", body = wire::ApiResponse<wire::Acknowledgment>), (status = 422, description = "Validation failed"))
 )]
 pub async fn ack_alert(
     State(state): State<AppState>,

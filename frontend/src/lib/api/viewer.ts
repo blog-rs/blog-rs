@@ -1,4 +1,4 @@
-import {apiClientOptions, apiFetch} from './client';
+import {apiFetch, readCsrfToken} from './client';
 import {MASK_CREATE, type User, maskBits} from './types';
 
 interface Viewer {
@@ -9,7 +9,7 @@ interface Viewer {
 let viewer: Promise<Viewer | null> | undefined;
 
 export function readViewer(): Promise<Viewer | null> {
-  viewer ??= apiClientOptions.readCookie('csrf_token')
+  viewer ??= readCsrfToken()
     ? apiFetch<Pick<User, 'id' | 'is_admin' | 'permissions'>>('/users/me')
         .then(({id, is_admin, permissions}) => ({
           id,

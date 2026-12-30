@@ -92,6 +92,7 @@ pub fn build(state: AppState) -> Router {
         // panic 不能打断整个进程，也不能把 panic 信息回显给客户端
         .layer(CatchPanicLayer::custom(handle_panic))
         .layer(middleware::from_fn(app_middleware::security_headers))
+        .layer(middleware::from_fn(app_middleware::observe))
         .layer(TraceLayer::new_for_http().make_span_with(make_span))
         // 把请求 ID 回写到响应头
         .layer(PropagateRequestIdLayer::new(HeaderName::from_static(
@@ -120,7 +121,8 @@ pub fn openapi_router() -> OpenApiRouter<AppState> {
 
     // 标签分组：`ops` 是运维端点；业务端点后续按资源加 `auth` / `articles` / ...
     let mut ops_tag = Tag::new("ops");
-    ops_tag.description = Some("Operational endpoints: liveness, readiness and metrics".to_owned());
+    ops_tag.description =
+        Some("Operational endpoints: liveness, readiness and robots policy".to_owned());
 
     let document = OpenApiBuilder::new()
         .openapi(OpenApiVersion::Version31)
@@ -132,7 +134,6 @@ pub fn openapi_router() -> OpenApiRouter<AppState> {
         // 运维端点
         .routes(routes!(handlers::health::healthz))
         .routes(routes!(handlers::health::readyz))
-        .routes(routes!(handlers::health::metrics))
         .routes(routes!(handlers::health::robots_txt))
         .routes(routes!(handlers::feeds::rss))
         .routes(routes!(handlers::feeds::english_rss))

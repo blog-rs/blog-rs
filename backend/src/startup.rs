@@ -45,6 +45,13 @@ pub(super) fn configure(args: CliArgs) -> Result<(Config, telemetry::Telemetry),
         }
     };
 
+    metrics::describe_gauge!(
+        "blog_dev_mode_enabled",
+        "Whether development mode is active in this environment"
+    );
+    metrics::gauge!("blog_dev_mode_enabled", "environment" => config.app.env.to_string())
+        .set(f64::from(config.app.dev_mode));
+
     tracing::info!(
         app.version = env!("CARGO_PKG_VERSION"),
         config = %config.redacted(),

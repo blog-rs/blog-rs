@@ -2,7 +2,7 @@
  * 浏览器端内容源。
  *
  * 本文件是公共站点**唯一**的数据入口：所有文章、分类、页面、评论都在运行时
- * 通过 `/api/v1/**` 向后端读取，构建期不再抓取任何内容。
+ * 通过 `/api/v1/**` 向后端读取。
  *
  * 约束（重要）：
  * - 只使用 `fetch` 与标准 Web API，**不引入任何 Node 内置模块**
@@ -12,6 +12,8 @@
  */
 
 import {DEFAULT_PAGE_SIZE, clampPageSize} from '../api/cursor';
+import {csrfTokenFromDocument} from '../api/csrf-cookie';
+import {newIdempotencyKey} from '../api/idempotency';
 import type {
   Article,
   ArticleSummary,
@@ -69,15 +71,18 @@ function readMeta(meta: Record<string, unknown> | undefined): PageMeta {
 async function request<T>(
   path: string,
   params: Record<string, QueryValue> = {},
+  signal?: AbortSignal,
 ): Promise<{data: T; meta: PageMeta}> {
   const url = `${BASE}${path}${buildQuery(params)}`;
   let response: Response;
   try {
     response = await fetch(url, {
+      signal,
       headers: {accept: 'application/json'},
       credentials: 'same-origin',
     });
   } catch (error) {
+    signal?.throwIfAborted();
     throw new ContentError(
       `无法连接后端：${error instanceof Error ? error.message : String(error)}`,
       0,
@@ -99,8 +104,10 @@ function isNotFound(error: unknown): boolean {
 }
 
 /** 站点名称/描述等设置（匿名可读）。 */
-export async function fetchSiteInfo(): Promise<PublicSiteInfo> {
-  const {data} = await request<SiteSettings>('/settings');
+export async function fetchSiteInfo(
+  signal?: AbortSignal,
+): Promise<PublicSiteInfo> {
+  const {data} = await request<SiteSettings>('/settings', {}, signal);
   const readText = (key: string, fallback: string): string => {
     const value = data[key];
     return typeof value === 'string' && value.length > 0 ? value : fallback;
@@ -132,23 +139,34 @@ export interface ArticleQuery {
 /** 文章列表（游标分页）。 */
 export async function fetchArticles(
   query: ArticleQuery = {},
+  signal?: AbortSignal,
 ): Promise<{items: ArticleSummary[]; meta: PageMeta}> {
-  const {data, meta} = await request<ArticleSummary[]>('/articles', {
-    page_size: clampPageSize(query.page_size ?? DEFAULT_PAGE_SIZE),
-    cursor: query.cursor ?? null,
-    sort: query.sort ?? 'published_at:desc',
-    q: query.q,
-    category_id: query.category_id,
-    author_id: query.author_id,
-  });
+  const {data, meta} = await request<ArticleSummary[]>(
+    '/articles',
+    {
+      page_size: clampPageSize(query.page_size ?? DEFAULT_PAGE_SIZE),
+      cursor: query.cursor ?? null,
+      sort: query.sort ?? 'published_at:desc',
+      q: query.q,
+      category_id: query.category_id,
+      author_id: query.author_id,
+      status: 'published',
+    },
+    signal,
+  );
   return {items: Array.isArray(data) ? data : [], meta};
 }
 
 /** 文章详情（含 Markdown 原文）。404 返回 null，其余错误抛出。 */
-export async function fetchArticle(slug: string): Promise<Article | null> {
+export async function fetchArticle(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<Article | null> {
   try {
     const {data} = await request<Article>(
       `/articles/${encodeURIComponent(slug)}`,
+      {},
+      signal,
     );
     return data ?? null;
   } catch (error) {
@@ -160,17 +178,23 @@ export async function fetchArticle(slug: string): Promise<Article | null> {
 }
 
 /** 全部分类。 */
-export async function fetchCategories(): Promise<Category[]> {
+export async function fetchCategories(
+  signal?: AbortSignal,
+): Promise<Category[]> {
   const items: Category[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < 50; page += 1) {
     const result: {data: Category[]; meta: PageMeta} = await request<
       Category[]
-    >('/categories', {
-      page_size: 100,
-      sort: 'name:asc',
-      cursor,
-    });
+    >(
+      '/categories',
+      {
+        page_size: 100,
+        sort: 'name:asc',
+        cursor,
+      },
+      signal,
+    );
     if (Array.isArray(result.data)) {
       items.push(...result.data);
     }
@@ -182,16 +206,17 @@ export async function fetchCategories(): Promise<Category[]> {
   return items;
 }
 
-/** 按 slug 找分类。 */
-export async function fetchCategory(slug: string): Promise<Category | null> {
-  const categories = await fetchCategories();
-  return categories.find(category => category.slug === slug) ?? null;
-}
-
 /** 独立页面。 */
-export async function fetchPage(slug: string): Promise<Page | null> {
+export async function fetchPage(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<Page | null> {
   try {
-    const {data} = await request<Page>(`/pages/${encodeURIComponent(slug)}`);
+    const {data} = await request<Page>(
+      `/pages/${encodeURIComponent(slug)}`,
+      {},
+      signal,
+    );
     return data ?? null;
   } catch (error) {
     if (isNotFound(error)) {
@@ -235,23 +260,12 @@ export async function fetchViewer(): Promise<Viewer | null> {
 }
 
 /** 读取 JS 可读的 CSRF Cookie（双提交）。 */
-function csrfToken(): string | null {
-  if (typeof document === 'undefined') {
-    return null;
-  }
-  for (const part of document.cookie.split(';')) {
-    const trimmed = part.trim();
-    if (trimmed.startsWith('csrf_token=')) {
-      return decodeURIComponent(trimmed.slice('csrf_token='.length));
-    }
-  }
-  return null;
-}
+const csrfToken = csrfTokenFromDocument;
 
 /**
  * 是否可能存在登录会话。
  *
- * `access_token` / `refresh_token` 都是 HttpOnly，JS 读不到；`csrf_token` 非 HttpOnly
+ * access / refresh 令牌都是 HttpOnly，JS 读不到；CSRF Cookie 非 HttpOnly
  * 且与它们同时签发、同时清除，因此用它作为「可能已登录」的判据：
  * 没有它就没必要再打一次必然 401 的 `/users/me`。
  */
@@ -278,7 +292,7 @@ export async function postComment(
         'content-type': 'application/json',
         accept: 'application/json',
         'x-csrf-token': token,
-        'idempotency-key': `comment-${crypto.randomUUID()}`,
+        'idempotency-key': `comment-${newIdempotencyKey()}`,
       },
       body: JSON.stringify({
         content_md: contentMd,

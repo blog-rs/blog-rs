@@ -1,9 +1,4 @@
-/**
- * 后端 API 的领域类型。
- *
- * 结构化的 OpenAPI 契约直接使用生成的类型，文档中仍为开放 JSON
- * 的业务响应在这里声明前端实际读取的字段。
- */
+/** 服务端响应类型来自生成的 OpenAPI 契约。 */
 
 import type {components} from './schema.gen';
 
@@ -27,11 +22,7 @@ export interface Envelope<T> {
 }
 
 /** 游标分页的 meta。 */
-export interface PageMeta {
-  page_size: number;
-  next_cursor: string | null;
-  has_more: boolean;
-}
+export type PageMeta = components['schemas']['PageMeta'];
 
 /** 响应里同时带上局部时间与所用时区（API.md §1.7）。 */
 export interface LocalisedTime {
@@ -46,86 +37,16 @@ export interface LocalisedTime {
   publish_at_local?: string | null;
 }
 
-export interface AuthorRef {
-  id: string;
-  username: string;
-  display_name?: string | null;
-  avatar_url?: string | null;
-}
-
-export interface CategoryRef {
-  id: string;
-  slug: string;
-  name: string;
-}
-
-/** 文章状态机：draft → scheduled → published ⇄ archived */
-export type ArticleStatus =
-  'draft' | 'pending' | 'scheduled' | 'published' | 'archived';
-
-/** 评论审核继承策略。 */
-export type CommentApproval = 'inherit' | 'required' | 'not_required';
-
-export interface ArticleSummary extends LocalisedTime {
-  id: string;
-  slug: string;
-  title: string;
-  summary: string | null;
-  locale: 'zh-CN' | 'en';
-  status: ArticleStatus;
-  category: CategoryRef | null;
-  author: AuthorRef | null;
-  view_count: number;
-  reading_minutes: number;
-  allow_comment: boolean;
-  require_comment_approval: CommentApproval;
-  created_at: string | null;
-  updated_at: string | null;
-}
-
-export interface Article extends ArticleSummary {
-  content_md: string;
-  /** Returned by article detail for the current caller. */
-  can_edit?: boolean;
-}
-
-export interface Page extends LocalisedTime {
-  id: string;
-  slug: string;
-  title: string;
-  content_md: string;
-  status: 'draft' | 'published';
-  author: AuthorRef | null;
-  created_at: string | null;
-  updated_at: string | null;
-}
-
-export interface Category {
-  id: string;
-  slug: string;
-  name: string;
-  description: string | null;
-  owner: AuthorRef | null;
-  parent_id: string | null;
-  article_count: number;
-  created_at: string | null;
-  updated_at: string | null;
-}
-
-export type CommentStatus = 'visible' | 'pending' | 'rejected';
-
-export interface Comment {
-  id: string;
-  article_id: string;
-  parent_id: string | null;
-  depth: number;
-  content_md: string;
-  status: CommentStatus;
-  author: AuthorRef | null;
-  created_at: string | null;
-  created_at_local?: string | null;
-  timezone?: string | null;
-}
+export type AuthorRef = components['schemas']['AuthorRef'];
+export type CategoryRef = components['schemas']['CategoryRef'];
+export type ArticleStatus = components['schemas']['ArticleState'];
+export type CommentApproval = components['schemas']['CommentApproval'];
+export type ArticleSummary = components['schemas']['ArticleSummary'];
+export type Article = components['schemas']['ArticleDetail'];
+export type Page = components['schemas']['PageData'];
+export type Category = components['schemas']['CategoryData'];
+export type CommentStatus = components['schemas']['CommentState'];
+export type Comment = components['schemas']['CommentData'];
 
 /** 用户组标签（纯展示，不参与授权判定）。 */
 export type GroupKey =
@@ -144,22 +65,13 @@ export interface Group {
   is_system: boolean;
 }
 
-export interface TwoFactorState {
-  totp_enabled: boolean;
-  email_enabled: boolean;
-}
+export type TwoFactorState = components['schemas']['TwoFactorState'];
 
 /** own / other 两个范围的十六进制权限掩码（单个字符 0-9A-F）。 */
-export interface ScopedMask {
-  own: string;
-  other: string;
-}
+export type ScopedMask = components['schemas']['ScopedMask'];
 
 /** 内容权限矩阵：文章与评论各分 own / other。 */
-export interface PermissionMatrix {
-  post: ScopedMask;
-  comment: ScopedMask;
-}
+export type PermissionMatrix = components['schemas']['PermissionMatrix'];
 
 /** 解析十六进制掩码为位值（无效返回 0）。 */
 export function maskBits(mask: string | undefined): number {
@@ -174,12 +86,7 @@ export const MASK_UPDATE = 0x4;
 export const MASK_DELETE = 0x8;
 
 /** 当前生效的封禁记录。 */
-export interface BanInfo {
-  id: string;
-  reason: string | null;
-  banned_at: string;
-  banned_until: string | null;
-}
+export type BanInfo = components['schemas']['BanInfo'];
 
 export interface User extends LocalisedTime {
   id: string;
@@ -201,22 +108,6 @@ export interface User extends LocalisedTime {
   permissions?: PermissionMatrix;
 }
 
-export type AlertSeverity = 'critical' | 'warning' | 'info';
-
-export interface Alert {
-  id: number;
-  severity: AlertSeverity;
-  kind: string;
-  subject: string;
-  message: string;
-  details: Record<string, unknown> | null;
-  created_at: string;
-  created_at_local?: string | null;
-  acknowledged_at: string | null;
-  acknowledged_at_local?: string | null;
-  acknowledged_by: string | null;
-}
-
 export interface AuditLog {
   id: string | number;
   actor_id: string | null;
@@ -231,17 +122,10 @@ export interface AuditLog {
   created_at_local?: string | null;
 }
 
-export interface MediaItem {
-  id: string;
-  url: string;
+export type MediaItem = components['schemas']['MediaData'] & {
+  /** Optional filename supplied by older uploads. */
   filename?: string;
-  mime: string;
-  size_bytes: number;
-  width: number;
-  height: number;
-  uploaded_by?: string | null;
-  created_at?: string | null;
-}
+};
 
 /** 站点设置：白名单键 → 值。 */
 export type SiteSettings = Record<string, string | number | boolean>;
@@ -277,9 +161,4 @@ export interface ListQuery {
   q?: string;
 }
 
-export interface TwoFactorSetup {
-  secret: string;
-  otpauth_uri: string;
-  issuer: string;
-  account: string;
-}
+export type TwoFactorSetup = components['schemas']['TotpEnrollment'];

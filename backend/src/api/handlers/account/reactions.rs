@@ -1,4 +1,5 @@
 use super::require_verified;
+use crate::api::dto::responses as wire;
 use crate::api::handlers::Query;
 use crate::api::handlers::content::{meta, next_cursor, page_size_of, time_cursor};
 use crate::api::json;
@@ -15,7 +16,13 @@ use serde_json::json;
 use uuid::Uuid;
 
 /// `PUT /api/v1/articles/{id}/like`
-#[utoipa::path(put, path = "/api/v1/articles/{id}/like", tag = "articles", params(("id" = Uuid, Path, description = "Article id")), responses((status = 200, description = "Liked")))]
+#[utoipa::path(
+    put,
+    path = "/api/v1/articles/{id}/like",
+    tag = "articles",
+    params(("id" = Uuid, Path, description = "Article id")),
+    responses((status = 200, description = "Liked", body = wire::ApiResponse<wire::LikeResult>), (status = 404, description = "Article not found", body = crate::error::ProblemDetails))
+)]
 pub async fn like_article(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -29,14 +36,23 @@ pub async fn like_article(
         return error.into_response();
     }
     match social::put_like(state.db(), user.user.id, id).await {
-        Ok(count) => json::ok(json!({ "article_id": id, "liked": true, "like_count": count }))
-            .into_response(),
+        Ok(Some(count)) => {
+            json::ok(json!({ "article_id": id, "liked": true, "like_count": count }))
+                .into_response()
+        }
+        Ok(None) => AppError::NotFound.into_response(),
         Err(error) => AppError::Internal(anyhow::anyhow!(error)).into_response(),
     }
 }
 
 /// `DELETE /api/v1/articles/{id}/like`
-#[utoipa::path(delete, path = "/api/v1/articles/{id}/like", tag = "articles", params(("id" = Uuid, Path, description = "Article id")), responses((status = 200, description = "Removed")))]
+#[utoipa::path(
+    delete,
+    path = "/api/v1/articles/{id}/like",
+    tag = "articles",
+    params(("id" = Uuid, Path, description = "Article id")),
+    responses((status = 200, description = "Removed", body = wire::ApiResponse<wire::LikeResult>))
+)]
 pub async fn unlike_article(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -54,7 +70,13 @@ pub async fn unlike_article(
 }
 
 /// `PUT /api/v1/articles/{id}/bookmark`
-#[utoipa::path(put, path = "/api/v1/articles/{id}/bookmark", tag = "articles", params(("id" = Uuid, Path, description = "Article id")), responses((status = 200, description = "Bookmarked")))]
+#[utoipa::path(
+    put,
+    path = "/api/v1/articles/{id}/bookmark",
+    tag = "articles",
+    params(("id" = Uuid, Path, description = "Article id")),
+    responses((status = 200, description = "Bookmarked", body = wire::ApiResponse<wire::BookmarkResult>), (status = 404, description = "Article not found", body = crate::error::ProblemDetails))
+)]
 pub async fn bookmark_article(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -67,14 +89,21 @@ pub async fn bookmark_article(
     if let Err(error) = require_verified(&user) {
         return error.into_response();
     }
-    if let Err(error) = social::put_bookmark(state.db(), user.user.id, id).await {
-        return AppError::Internal(anyhow::anyhow!(error)).into_response();
+    match social::put_bookmark(state.db(), user.user.id, id).await {
+        Ok(Some(())) => json::ok(json!({ "article_id": id, "bookmarked": true })).into_response(),
+        Ok(None) => AppError::NotFound.into_response(),
+        Err(error) => AppError::Internal(anyhow::anyhow!(error)).into_response(),
     }
-    json::ok(json!({ "article_id": id, "bookmarked": true })).into_response()
 }
 
 /// `DELETE /api/v1/articles/{id}/bookmark`
-#[utoipa::path(delete, path = "/api/v1/articles/{id}/bookmark", tag = "articles", params(("id" = Uuid, Path, description = "Article id")), responses((status = 200, description = "Removed")))]
+#[utoipa::path(
+    delete,
+    path = "/api/v1/articles/{id}/bookmark",
+    tag = "articles",
+    params(("id" = Uuid, Path, description = "Article id")),
+    responses((status = 200, description = "Removed", body = wire::ApiResponse<wire::BookmarkResult>))
+)]
 pub async fn unbookmark_article(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -109,7 +138,7 @@ pub struct LimitQuery {
         ("page_size" = Option<i64>, Query, description = "1–100, default and cap from site settings")
     ),
     responses(
-        (status = 200, description = "Bookmarked article IDs"),
+        (status = 200, description = "Bookmarked article IDs", body = wire::BookmarkIds),
         (status = 422, description = "Invalid cursor or page size", body = crate::error::ProblemDetails)
     )
 )]

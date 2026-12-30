@@ -10,7 +10,7 @@ use axum::{
     http::{Method, Request, StatusCode, header},
 };
 use blog_backend::{
-    api::{AppState, router},
+    api::{AppState, cookies::CookieKind, router},
     auth::{
         bootstrap::BootstrapTokenStore, password, session::RefreshTokenStore, token::TokenIssuer,
     },
@@ -91,8 +91,11 @@ async fn request_with_cookies(
         .header(
             header::COOKIE,
             format!(
-                "access_token={}; csrf_token={}",
-                session.access_token, session.csrf_token,
+                "{}={}; {}={}",
+                CookieKind::AccessToken.name(false),
+                session.access_token,
+                CookieKind::CsrfToken.name(false),
+                session.csrf_token,
             ),
         )
         .header("X-CSRF-Token", &session.csrf_token)
@@ -125,6 +128,15 @@ async fn test_app(db: &PgPool, root: Uuid) -> (Router, Arc<AuthService>) {
 }
 
 async fn configured_app(db: &PgPool, root: Uuid, dev: bool) -> (Router, Arc<AuthService>) {
+    app_with_ci(db, root, dev, None).await
+}
+
+async fn app_with_ci(
+    db: &PgPool,
+    root: Uuid,
+    dev: bool,
+    ci: Option<(&str, u32)>,
+) -> (Router, Arc<AuthService>) {
     sqlx::query(
         "UPDATE bootstrap_state SET setup_completed = true, completed_at = now(), completed_by = $1",
     )
@@ -135,6 +147,14 @@ async fn configured_app(db: &PgPool, root: Uuid, dev: bool) -> (Router, Arc<Auth
 
     let mut config = Config::load().expect("test configuration");
     config.app.dev_mode = dev;
+    config.http.ci_token_sha256 = ci.map(|(token, _)| {
+        blog_backend::config::Secret::new(blog_backend::repo::factors::sha256_hex(token))
+    });
+    config.http.ci_reads_per_minute = ci.map_or(1200, |(_, limit)| limit);
+    // 显式固定，不依赖运行测试时环境里是否设了 BLOG_COOKIE_SECURE：
+    // Cookie 名是否带前缀完全由它决定（见 `api::cookies`）。
+    config.auth.cookie_secure = !dev;
+    config.auth.public_base_url_managed = true;
     config.auth.public_base_url = "https://blog.test".to_owned();
     config.auth.two_factor_policy = "off".to_owned();
     let client =
@@ -174,7 +194,14 @@ async fn configured_app(db: &PgPool, root: Uuid, dev: bool) -> (Router, Arc<Auth
         bootstrap,
         auth.clone(),
     ));
-    (app, auth)
+    // Without a peer every test would consume the same "unknown" IP budget.
+    let mut address = *Uuid::new_v4().as_bytes();
+    address[0] = 0xfd;
+    let peer = std::net::SocketAddr::from((address, 43210));
+    (
+        app.layer(axum::Extension(axum::extract::ConnectInfo(peer))),
+        auth,
+    )
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -817,9 +844,15 @@ async fn password_change_invalidates_old_sessions_and_renews_current_one(db: PgP
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    for name in ["access_token=", "refresh_token=", "csrf_token="] {
+    for name in [
+        CookieKind::AccessToken.name(false),
+        CookieKind::RefreshToken.name(false),
+        CookieKind::CsrfToken.name(false),
+    ] {
         assert!(
-            cookies.iter().any(|cookie| cookie.starts_with(name)),
+            cookies
+                .iter()
+                .any(|cookie| cookie.starts_with(&format!("{name}="))),
             "missing renewed {name} cookie: {cookies:?}"
         );
     }
@@ -1100,7 +1133,11 @@ async fn replay_revokes_access_and_refresh_and_writes_audit(db: PgPool) {
             Request::put("/api/v1/auth/sessions/current")
                 .header(
                     header::COOKIE,
-                    format!("refresh_token={}", first.refresh_token),
+                    format!(
+                        "{}={}",
+                        CookieKind::RefreshToken.name(false),
+                        first.refresh_token
+                    ),
                 )
                 .body(Body::empty())
                 .unwrap(),
@@ -1116,7 +1153,7 @@ async fn replay_revokes_access_and_refresh_and_writes_audit(db: PgPool) {
             cookie
                 .to_str()
                 .ok()?
-                .strip_prefix("refresh_token=")?
+                .strip_prefix(&format!("{}=", CookieKind::RefreshToken.name(false)))?
                 .split(';')
                 .next()
         })
@@ -1165,7 +1202,11 @@ async fn totp_setup_requires_post_and_csrf(db: PgPool) {
     let missing = Request::post(path)
         .header(
             header::COOKIE,
-            format!("access_token={}", session.access_token),
+            format!(
+                "{}={}",
+                CookieKind::AccessToken.name(false),
+                session.access_token
+            ),
         )
         .body(Body::empty())
         .unwrap();
@@ -1218,6 +1259,98 @@ async fn production_writes_require_same_origin_metadata(db: PgPool) {
     }
 }
 
+/// 启用 `Secure` 后 Cookie 名带前缀：带前缀的能认证，改名之前的旧名字一律不认。
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "requires PostgreSQL and Valkey"]
+async fn secure_cookies_use_prefixed_names_and_legacy_names_are_ignored(db: PgPool) {
+    let root = seed_user(&db, "testroot", "root").await;
+    let (app, auth) = configured_app(&db, root, false).await;
+    let session = auth.issue_session(root, None, None).await.unwrap();
+    let other = auth.issue_session(root, None, None).await.unwrap();
+
+    let me = |cookie: String| {
+        app.clone().oneshot(
+            Request::get("/api/v1/users/me")
+                .header(header::COOKIE, cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+    };
+    assert_eq!(
+        me(format!(
+            "{}={}",
+            CookieKind::AccessToken.name(true),
+            session.access_token
+        ))
+        .await
+        .unwrap()
+        .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        me(format!("access_token={}", session.access_token))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED,
+        "旧名字的 Cookie 不应再被当成凭据"
+    );
+
+    let refresh = |cookie: String| {
+        app.clone().oneshot(
+            Request::put("/api/v1/auth/sessions/current")
+                .header(header::ORIGIN, "https://blog.test")
+                .header("sec-fetch-site", "same-origin")
+                .header(header::COOKIE, cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+    };
+    let rotated = refresh(format!(
+        "{}={}",
+        CookieKind::RefreshToken.name(true),
+        session.refresh_token
+    ))
+    .await
+    .unwrap();
+    assert_eq!(rotated.status(), StatusCode::OK);
+    let cookies: Vec<String> = rotated
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok().map(str::to_owned))
+        .collect();
+    for name in [
+        "__Host-access_token=",
+        "__Secure-refresh_token=",
+        "__Host-csrf_token=",
+    ] {
+        assert!(
+            cookies.iter().any(|cookie| cookie.starts_with(name)),
+            "missing {name}: {cookies:?}"
+        );
+    }
+    // 旧名字的刷新令牌不被接受，而且不会被当成「重放」而吊销那个会话。
+    assert_eq!(
+        refresh(format!("refresh_token={}", other.refresh_token))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        me(format!(
+            "{}={}",
+            CookieKind::AccessToken.name(true),
+            other.access_token
+        ))
+        .await
+        .unwrap()
+        .status(),
+        StatusCode::OK
+    );
+}
+
 #[sqlx::test(migrations = "./migrations")]
 #[ignore = "requires PostgreSQL and Valkey"]
 async fn malformed_query_returns_generic_problem(db: PgPool) {
@@ -1238,3 +1371,137 @@ async fn malformed_query_returns_generic_problem(db: PgPool) {
         assert!(!problem.to_string().contains("invalid digit"));
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "requires PostgreSQL and Valkey"]
+async fn reactions_on_missing_article_are_not_found_and_status_hint_names_ban(db: PgPool) {
+    let root = seed_user(&db, "testroot", "root").await;
+    let target = seed_user(&db, "testauthor", "author").await;
+    let (app, auth) = test_app(&db, root).await;
+    let session = auth.issue_session(root, None, None).await.unwrap();
+    let missing = Uuid::new_v4();
+
+    // 不存在的文章：四个端点都不能因为外键冲突而返回 500。
+    for (method, suffix) in [
+        (Method::PUT, "like"),
+        (Method::DELETE, "like"),
+        (Method::PUT, "bookmark"),
+        (Method::DELETE, "bookmark"),
+    ] {
+        let (status, body) = request(
+            &app,
+            &session,
+            method.clone(),
+            &format!("/api/v1/articles/{missing}/{suffix}"),
+            Value::Null,
+        )
+        .await;
+        assert_ne!(
+            status,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "{method} {suffix}: {body}"
+        );
+        if method == Method::PUT {
+            assert_eq!(status, StatusCode::NOT_FOUND, "{suffix}: {body}");
+            assert_eq!(
+                body["type"],
+                "https://blog-backend.local/problems/not-found"
+            );
+        } else {
+            // 删除不存在的互动仍然是幂等的 200。
+            assert_eq!(status, StatusCode::OK, "{suffix}: {body}");
+        }
+    }
+    for (table, count) in [
+        (
+            "likes",
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM likes")
+                .fetch_one(&db)
+                .await
+                .unwrap(),
+        ),
+        (
+            "bookmarks",
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM bookmarks")
+                .fetch_one(&db)
+                .await
+                .unwrap(),
+        ),
+    ] {
+        assert_eq!(count, 0, "{table} must stay empty");
+    }
+
+    // 存在的文章照常成功，并且可以再次 PUT。
+    let article: Uuid = sqlx::query_scalar(
+        "INSERT INTO articles (slug,title,author_id,locale)
+         VALUES ('reaction-test','Reaction test',$1,'zh-CN') RETURNING id",
+    )
+    .bind(root)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    for _ in 0..2 {
+        let (status, body) = request(
+            &app,
+            &session,
+            Method::PUT,
+            &format!("/api/v1/articles/{article}/like"),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["data"]["like_count"], 1);
+    }
+    let (status, body) = request(
+        &app,
+        &session,
+        Method::PUT,
+        &format!("/api/v1/articles/{article}/bookmark"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["bookmarked"], true);
+
+    // 软删除的文章同样视为不存在。
+    sqlx::query("UPDATE articles SET deleted_at = now() WHERE id = $1")
+        .bind(article)
+        .execute(&db)
+        .await
+        .unwrap();
+    let (status, body) = request(
+        &app,
+        &session,
+        Method::PUT,
+        &format!("/api/v1/articles/{article}/like"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+
+    // PATCH /users/{id} 拒绝 status 时，提示必须指向真实存在的端点。
+    let (status, body) = request(
+        &app,
+        &session,
+        Method::PATCH,
+        &format!("/api/v1/users/{target}"),
+        json!({"status": "banned"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    let message = body["errors"][0]["message"].as_str().unwrap_or_default();
+    assert_eq!(message, "use PUT /api/v1/users/{id}/ban instead");
+}
+
+#[path = "permission_writes/publication.rs"]
+mod publication;
+
+#[path = "permission_writes/limits.rs"]
+mod limits;
+
+#[cfg(feature = "real-e2e")]
+#[path = "permission_writes/browser.rs"]
+mod browser;
+
+#[path = "permission_writes/monitoring.rs"]
+mod monitoring;

@@ -18,6 +18,22 @@ impl EolSource for StaticSource {
     }
 }
 
+fn test_config() -> EolConfig {
+    EolConfig {
+        pushgateway_url: None,
+        pushgateway_token: None,
+        monitoring_site: "blog".to_owned(),
+        allow_stale_cache: false,
+        cache_dir: std::env::temp_dir().join(uuid::Uuid::new_v4().to_string()),
+        connect_timeout_secs: 3,
+        total_timeout_secs: 10,
+        max_retries: 2,
+        alert_days_before: 30,
+        recheck_interval_hours: 1,
+        strict_products: Vec::new(),
+    }
+}
+
 fn test_cycles() -> Vec<Cycle> {
     serde_json::from_str(
         r#"[
@@ -60,26 +76,15 @@ async fn missing_valkey_cache_forces_live_fetch_even_with_fresh_disk_copy() {
     let now = Timestamp::now();
     // 回源会以“当前时刻”重写磁盘副本；评估时间略晚于写入，避免负年龄被拒。
     let eval_now = now + jiff::SignedDuration::from_secs(1);
-    let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    let config = test_config();
     let serialized = serde_json::to_string(&CachedCycles {
         fetched_at: now,
         cycles: test_cycles(),
     })
     .unwrap();
-    write_cache(&dir.join("valkey.json"), &serialized)
+    write_cache(&config.cache_dir.join("valkey.json"), &serialized)
         .await
         .unwrap();
-
-    let config = EolConfig {
-        allow_stale_cache: false,
-        cache_dir: dir,
-        connect_timeout_secs: 3,
-        total_timeout_secs: 10,
-        max_retries: 2,
-        alert_days_before: 30,
-        recheck_interval_hours: 1,
-        strict_products: Vec::new(),
-    };
 
     // Valkey 键缺失：即使磁盘副本新鲜，也必须立即回源。
     let (cycles, source) = lifecycle_data(
@@ -124,16 +129,8 @@ async fn missing_valkey_cache_forces_live_fetch_even_with_fresh_disk_copy() {
 async fn unavailable_strict_api_only_accepts_fresh_cache_with_opt_in() {
     let kv = MemoryKv::new();
     let now = Timestamp::now();
-    let mut config = EolConfig {
-        allow_stale_cache: false,
-        cache_dir: std::env::temp_dir().join(uuid::Uuid::new_v4().to_string()),
-        connect_timeout_secs: 3,
-        total_timeout_secs: 10,
-        max_retries: 2,
-        alert_days_before: 30,
-        recheck_interval_hours: 24,
-        strict_products: Vec::new(),
-    };
+    let mut config = test_config();
+    config.recheck_interval_hours = 24;
     let key = "eol:cache:valkey";
     let serialized = serde_json::to_string(&CachedCycles {
         fetched_at: now,
@@ -179,23 +176,112 @@ fn versions_are_read_from_both_dependency_formats() {
 }
 
 #[sqlx::test(migrations = "./migrations")]
-#[ignore = "requires PostgreSQL"]
-async fn repeated_lifecycle_alerts_are_deduplicated(pool: PgPool) -> Result<(), sqlx::Error> {
-    let subject = "postgresql fixture";
-    let warning = serde_json::json!({"verdict": "Approaching"});
-    let (first, second) = tokio::join!(
-        record_alert(&pool, subject, "warning", "fixture warning", &warning),
-        record_alert(&pool, subject, "warning", "fixture warning", &warning)
+#[ignore = "requires PostgreSQL and Valkey"]
+async fn lifecycle_batch_replaces_alerts_and_clears_recovered_status(db: PgPool) {
+    use axum::{Router, routing::put};
+    use tokio::sync::mpsc;
+    let (sent, mut received) = mpsc::channel(4);
+    let receiver = Router::new().route(
+        "/metrics/job/blog-eol/blog_site/test-site",
+        put(move |body: String| async move {
+            sent.send(body).await.unwrap();
+        }),
     );
-    first?;
-    second?;
-    let ended = serde_json::json!({"verdict": "Ended"});
-    record_alert(&pool, subject, "critical", "fixture critical", &ended).await?;
-    let alerts: Vec<String> =
-        sqlx::query_scalar("SELECT severity FROM alerts WHERE subject = $1 ORDER BY id")
-            .bind(subject)
-            .fetch_all(&pool)
-            .await?;
-    assert_eq!(alerts, ["warning", "critical"]);
-    Ok(())
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut config = test_config();
+    config.pushgateway_url = Some(format!("http://{}", listener.local_addr().unwrap()));
+    config.monitoring_site = "test-site".into();
+    let task = tokio::spawn(async { axum::serve(listener, receiver).await.unwrap() });
+    let client = redis::Client::open(std::env::var("BLOG_TEST_VALKEY_URL").unwrap()).unwrap();
+    let valkey = redis::aio::ConnectionManager::new(client).await.unwrap();
+    let kv = MemoryKv::new();
+    let mut checker = EolChecker::new(config);
+    let version = sqlx::query_scalar::<_, String>("SHOW server_version_num")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    let major = postgres_version(&version)
+        .unwrap()
+        .split('.')
+        .next()
+        .unwrap()
+        .to_owned();
+    for ended in [true, false] {
+        for product in ["postgresql", "valkey", "redis"] {
+            let cache = serde_json::json!({"fetched_at":Timestamp::now(),"cycles":[{"cycle":major,"eol":ended}]});
+            kv.set_ex(
+                &format!("eol:cache:{product}"),
+                &cache.to_string(),
+                CACHE_TTL,
+            )
+            .await
+            .unwrap();
+        }
+        assert!(!checker.check(&db, &valkey, &kv, false).await);
+        let alerts = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM alerts")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(alerts, 0);
+        let snapshot = tokio::time::timeout(Duration::from_secs(2), received.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(snapshot.contains("blog_eol_last_check_timestamp_seconds"));
+        assert!(!snapshot.contains("blog_http_"));
+        assert!(snapshot.ends_with('\n'));
+        let postgres = snapshot
+            .lines()
+            .find(|line| {
+                line.starts_with("blog_dependency_eol_status{")
+                    && line.contains("product=\"postgresql\"")
+            })
+            .unwrap();
+        assert_eq!(postgres.contains("verdict=\"ended\""), ended);
+        assert_eq!(postgres.contains("verdict=\"supported\""), !ended);
+    }
+    task.abort();
+}
+
+#[tokio::test]
+async fn failed_delivery_keeps_the_original_snapshot_for_scraping_and_retry() {
+    use axum::{Router, http::StatusCode, routing::put};
+    use tokio::sync::mpsc;
+    let (sent, mut received) = mpsc::channel(4);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut config = test_config();
+    config.pushgateway_url = Some(format!("http://{}", listener.local_addr().unwrap()));
+    config.monitoring_site = "one".into();
+    let receiver = Router::new().route(
+        "/metrics/job/blog-eol/blog_site/one",
+        put(move |body: String| async move {
+            sent.send(body).await.unwrap();
+            if sent.capacity() > 1 {
+                StatusCode::SERVICE_UNAVAILABLE
+            } else {
+                StatusCode::ACCEPTED
+            }
+        }),
+    );
+    let task = tokio::spawn(async { axum::serve(listener, receiver).await.unwrap() });
+    let mut checker = EolChecker::new(config);
+    let scrape = checker.subscribe();
+    let failed = report::Check {
+        product: "postgresql",
+        verdict: Verdict::Unavailable,
+        eol: None,
+        refuses_startup: true,
+    };
+    checker.publish(&[failed]).await;
+    assert!(checker.delivery_pending());
+    let body = scrape.borrow().clone();
+    assert!(body.contains("verdict=\"unavailable\""));
+    assert!(body.contains("blog_dependency_eol_strict_failure{product=\"postgresql\"} 1"));
+    checker.retry_delivery().await;
+    assert!(!checker.delivery_pending());
+    for _ in 0..3 {
+        assert_eq!(received.try_recv().unwrap(), body);
+    }
+    assert!(received.try_recv().is_err());
+    task.abort();
 }

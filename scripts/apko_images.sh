@@ -27,6 +27,39 @@ for name, default in {
 PY
 }
 
+# Keep the raw bearer credential out of the source tree, the Melange
+# environment (archived in APK metadata) and the package runner. Only the
+# freshly rendered public site is staged with the whitelisted sources.
+prepare_authenticated_site() {
+  local work="$1"
+  if [[ -z "${BLOG_CI_TOKEN:-}" || "${BLOG_DATA_SOURCE:-api}" != api ]]; then
+    return 0
+  fi
+  local registry="${NPM_REGISTRY:-https://registry.npmmirror.com}"
+  cp -R "${work}/src/frontend" "${work}/site"
+  (
+    cd "${work}/site" || exit 1
+    node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
+    if [[ "$(env -u BLOG_CI_TOKEN pnpm --version)" != 10.34.9 ]]; then
+      echo 'Authenticated site builds require pnpm 10.34.9 on the build host.' >&2
+      exit 1
+    fi
+    env -u BLOG_CI_TOKEN pnpm install --frozen-lockfile --registry="${registry}"
+    ASTRO_TELEMETRY_DISABLED=1 BLOG_ENV="${BLOG_ENV:-prod}" pnpm build
+    test -s dist/sitemap-index.xml
+    python3 - <<'PYTHON'
+import os
+import pathlib
+
+token = os.environ["BLOG_CI_TOKEN"].encode()
+for asset in pathlib.Path("dist").rglob("*"):
+    if asset.is_symlink() or (asset.is_file() and token in asset.read_bytes()):
+        raise SystemExit("Unexpected credential or symlink in the generated site")
+PYTHON
+    mv dist ../src/frontend/ci-site
+  )
+}
+
 build_apko_images() {
   local work="$1" reports="$2" tag="$3" arch service
   local source="https://github.com/${GITHUB_REPOSITORY:-blog-rs/blog-rs}"
@@ -49,6 +82,8 @@ build_apko_images() {
   melange version >"${reports}/melange-version.txt"
   apko version >"${reports}/apko-version.txt"
   prepare_sources "${work}/src"
+  prepare_authenticated_site "${work}"
+  unset BLOG_CI_TOKEN
   melange keygen "${key}"
   melange build packaging/melange.yaml --namespace wolfi --runner bubblewrap --arch "${arch}" \
     --source-dir "${work}/src" --cache-dir "${work}/melange-cache" \

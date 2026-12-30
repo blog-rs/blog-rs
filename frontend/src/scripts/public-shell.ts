@@ -15,9 +15,14 @@ export const HOME = localePath('/', locale);
 
 let site: PublicSiteInfo | null = null;
 
-export async function siteInfo(refresh = false): Promise<PublicSiteInfo> {
+export async function siteInfo(
+  signal: AbortSignal,
+  refresh = false,
+): Promise<PublicSiteInfo> {
   if (refresh || !site) {
-    site = await fetchSiteInfo();
+    const current = await fetchSiteInfo(signal);
+    signal.throwIfAborted();
+    site = current;
   }
   return site;
 }

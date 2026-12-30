@@ -50,7 +50,6 @@ import UsersView from './views/UsersView.vue';
 import UserEditView from './views/UserEditView.vue';
 import ProfileView from './views/ProfileView.vue';
 import SettingsView from './views/SettingsView.vue';
-import AlertsView from './views/AlertsView.vue';
 import AuditView from './views/AuditView.vue';
 
 const loggingOut = ref(false);
@@ -87,7 +86,6 @@ const views = {
   users: UsersView,
   'user-edit': UserEditView,
   settings: SettingsView,
-  alerts: AlertsView,
   audit: AuditView,
   profile: ProfileView,
   'not-found': null,

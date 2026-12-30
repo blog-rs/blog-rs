@@ -65,6 +65,13 @@ impl<'a> AuditEntry<'a> {
         self
     }
 
+    /// 设置变更前快照。
+    #[must_use]
+    pub fn before(mut self, before: Value) -> Self {
+        self.before = Some(before);
+        self
+    }
+
     /// 设置变更后快照。
     #[must_use]
     pub fn after(mut self, after: Value) -> Self {
@@ -90,6 +97,11 @@ impl<'a> AuditEntry<'a> {
     }
 }
 
+fn audit_error(error: sqlx::Error) -> RepoError {
+    metrics::counter!("blog_audit_write_failures_total").increment(1);
+    map_sqlx(error)
+}
+
 /// 追加一条审计记录。
 ///
 /// # Errors
@@ -113,7 +125,7 @@ pub async fn append(conn: &mut PgConnection, entry: AuditEntry<'_>) -> Result<()
     .bind(entry.request_id)
     .execute(conn)
     .await
-    .map_err(map_sqlx)?;
+    .map_err(audit_error)?;
 
     Ok(())
 }
@@ -126,6 +138,6 @@ pub async fn append(conn: &mut PgConnection, entry: AuditEntry<'_>) -> Result<()
 /// # Errors
 /// 数据库错误。
 pub async fn append_pool(pool: &PgPool, entry: AuditEntry<'_>) -> Result<(), RepoError> {
-    let mut conn = pool.acquire().await.map_err(map_sqlx)?;
+    let mut conn = pool.acquire().await.map_err(audit_error)?;
     append(&mut conn, entry).await
 }

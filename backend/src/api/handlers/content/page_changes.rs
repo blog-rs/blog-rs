@@ -1,4 +1,5 @@
 use super::{content_error, present_page, slugify};
+use crate::api::dto::responses as wire;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
 use crate::api::{handlers, json};
@@ -13,7 +14,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 /// Page content and optional publishing settings.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct PageBody {
     title: String,
     slug: Option<String>,
@@ -29,7 +30,13 @@ fn invalid_page_status() -> AppError {
 }
 
 /// `POST /api/v1/pages`
-#[utoipa::path(post, path = "/api/v1/pages", tag = "pages", responses((status = 201, description = "Created")))]
+#[utoipa::path(
+    post,
+    path = "/api/v1/pages",
+    tag = "pages",
+    request_body = PageBody,
+    responses((status = 201, description = "Created", body = wire::ApiResponse<wire::PageData>))
+)]
 pub async fn create_page(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -92,7 +99,8 @@ async fn try_create_page(
     path = "/api/v1/pages/{slug}",
     tag = "pages",
     params(("slug" = String, Path, description = "Current slug")),
-    responses((status = 200, description = "Updated"))
+    request_body = PageBody,
+    responses((status = 200, description = "Updated", body = wire::ApiResponse<wire::PageData>))
 )]
 pub async fn update_page(
     State(state): State<AppState>,
@@ -165,7 +173,7 @@ async fn try_update_page(
     path = "/api/v1/pages/{slug}",
     tag = "pages",
     params(("slug" = String, Path, description = "Page slug")),
-    responses((status = 200, description = "Deleted"))
+    responses((status = 200, description = "Deleted", body = wire::ApiResponse<wire::Deleted>))
 )]
 pub async fn delete_page(
     State(state): State<AppState>,

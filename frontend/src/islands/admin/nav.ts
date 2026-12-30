@@ -76,11 +76,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         permissions: ['__admin__'],
       },
       {
-        section: 'alerts',
-        labelKey: 'admin.nav.alerts',
-        permissions: ['__admin__'],
-      },
-      {
         section: 'audit',
         labelKey: 'admin.nav.audit',
         permissions: ['__admin__'],

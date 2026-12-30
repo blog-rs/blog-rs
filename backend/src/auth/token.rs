@@ -27,6 +27,9 @@ pub const MIN_SECRET_LEN: usize = 32;
 /// access token 有效期上限，规格书要求 ≤ 15 分钟。
 pub const MAX_TTL: Duration = Duration::from_secs(15 * 60);
 
+/// 校验 `iat` 时容忍的时钟漂移（秒），与 `Validation::leeway` 保持一致。
+const IAT_LEEWAY_SECS: i64 = 5;
+
 /// 访问令牌的声明。
 ///
 /// 字段名刻意用短名（`grp` / `jti`），因为 JWT 会随每个请求发送。
@@ -159,10 +162,11 @@ impl TokenIssuer {
 
         let mut validation = Validation::new(Algorithm::HS256);
         validation.validate_exp = true;
-        // iat 校验：jsonwebtoken 会拒绝 iat 明显在未来的令牌
+        // `validate_nbf` 只管 `nbf` 声明，而本项目的令牌不带 `nbf`；
+        // `iat` 是否在未来由 `TokenIssuer::verify` 自己校验（见那里的说明）。
         validation.validate_nbf = true;
         validation.validate_aud = true;
-        validation.leeway = 5; // 容忍 5 秒时钟漂移，避免多实例间抖动导致抖动性 401
+        validation.leeway = IAT_LEEWAY_SECS as u64; // 容忍 5 秒时钟漂移，避免多实例间抖动导致抖动性 401
         validation.set_required_spec_claims(&["exp", "iat", "iss", "aud", "sub"]);
 
         let issuer = issuer.into();
@@ -222,11 +226,19 @@ impl TokenIssuer {
     /// 签名、算法、`exp`、`iat`、`iss`、`aud` 任一不通过时返回
     /// [`TokenError::Rejected`]，并给出可安全记录的粗粒度原因。
     pub fn verify(&self, token: &str) -> Result<AccessClaims, TokenError> {
-        decode::<AccessClaims>(token, &self.decoding, &self.validation)
+        let claims = decode::<AccessClaims>(token, &self.decoding, &self.validation)
             .map(|data| data.claims)
             .map_err(|error| TokenError::Rejected {
                 kind: classify(&error),
-            })
+            })?;
+        // `required_spec_claims` 只保证 `iat` **存在**，jsonwebtoken 不会检查它的取值。
+        // 这里补上：签发时间明显在未来的令牌一律拒绝。
+        if claims.iat > get_current_timestamp() as i64 + IAT_LEEWAY_SECS {
+            return Err(TokenError::Rejected {
+                kind: TokenRejection::NotYetValid,
+            });
+        }
+        Ok(claims)
     }
 }
 

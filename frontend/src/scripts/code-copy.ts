@@ -6,38 +6,38 @@
  * 只负责把按钮显示出来并写入剪贴板。禁用 JavaScript 时按钮保持隐藏。
  */
 
+import {createTranslator, localeFromPath} from '@/i18n';
+
 function textToCopy(window: Element): string {
   return (window.querySelector('pre')?.textContent ?? '').replace(/\n$/, '');
 }
 
-async function writeClipboard(text: string): Promise<boolean> {
+async function writeClipboard(codeWindow: Element): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(textToCopy(codeWindow));
     return true;
   } catch {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.left = '-9999px';
-    document.body.append(area);
-    area.select();
-    let ok = false;
-    try {
-      ok = document.execCommand('copy');
-    } catch {
-      // 旧浏览器拒绝 execCommand 时保持失败
+    const pre = codeWindow.querySelector('pre');
+    if (pre && pre.isConnected) {
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
     }
-    area.remove();
-    return ok;
+    return false;
   }
 }
 
 const resetTimers = new WeakMap<HTMLButtonElement, number>();
 
-function flashCopied(button: HTMLButtonElement): void {
+function flashResult(button: HTMLButtonElement, success: boolean): void {
   const copyLabel = button.getAttribute('data-copy-label') ?? '';
-  const copiedLabel = button.getAttribute('data-copied-label') ?? copyLabel;
+  const copiedLabel = success
+    ? (button.getAttribute('data-copied-label') ?? copyLabel)
+    : createTranslator(localeFromPath(location.pathname)).t(
+        'common.copyFailed',
+      );
   const label = button.querySelector('[data-code-copy-label]');
   const previous = resetTimers.get(button);
   if (previous !== undefined) {
@@ -48,7 +48,7 @@ function flashCopied(button: HTMLButtonElement): void {
     label.textContent = copiedLabel;
   }
   button.setAttribute('aria-label', copiedLabel);
-  button.classList.add('is-copied');
+  button.classList.toggle('is-copied', success);
 
   resetTimers.set(
     button,
@@ -77,11 +77,7 @@ export function enhanceCodeCopy(root: ParentNode = document): void {
       if (!window) {
         return;
       }
-      void writeClipboard(textToCopy(window)).then(ok => {
-        if (ok) {
-          flashCopied(node);
-        }
-      });
+      void writeClipboard(window).then(ok => flashResult(node, ok));
     });
   }
 }

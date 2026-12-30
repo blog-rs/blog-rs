@@ -59,8 +59,9 @@ test('评论待审时仅作者能看到，审核通过后访客无需重建即�
       data: {username: 'admin', password: 'admin-password'},
     });
     expect(login.ok()).toBe(true);
-    const csrf = (await reviewer.cookies()).find(
-      cookie => cookie.name === 'csrf_token',
+    // Cookie 名在 `Secure` 时带 `__Host-` 前缀（API.md §1.4）。
+    const csrf = (await reviewer.cookies()).find(cookie =>
+      cookie.name.endsWith('csrf_token'),
     );
     expect(csrf).toBeDefined();
     const approval = await reviewer.request.patch(

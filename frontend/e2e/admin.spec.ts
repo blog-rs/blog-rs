@@ -3,9 +3,7 @@
  *
  * 说明：这里打的是 `scripts/mock-api-server.mjs` —— 它严格按 `API.md` 的契约实现
  * （信封、problem+json、Cookie/CSRF、游标分页、一次性 refresh 轮换）。
- * 后端目前只实现到阶段 ①（仅运维端点），因此本工程用这个 mock 代替真实后端完成
- * 端到端验证；后端内容接口落地后，只需把 playwright.config.ts 的 webServer
- * 换成真实后端 + 网关即可复用同一套用例。
+ * 真实后端和网关的回归另见后端 permission_writes 的 browser::real_site 用例。
  *
  * 测试账号（由 mock 提供）：admin / admin-password（无 2FA）、
  * twofa / twofa-password（2FA，验证码 123456）、reader / reader-password（权限受限）。
@@ -31,6 +29,29 @@ test.describe('登录', () => {
     );
   });
 
+  test('空站点的最近文章说明当前没有文章', async ({page}) => {
+    await page.route('**/api/v1/articles?*', route =>
+      route.fulfill({json: {data: [], meta: {has_more: false}}}),
+    );
+    await login(page);
+    await expect(
+      page.locator('[aria-labelledby="dash-articles"]'),
+    ).toContainText(/还没有文章|No articles yet/);
+  });
+
+  test('仪表盘不再展示或轮询生命周期告警', async ({page}) => {
+    const requested: string[] = [];
+    page.on('request', request =>
+      requested.push(new URL(request.url()).pathname),
+    );
+    await login(page);
+    await expect(page.locator('#dash-articles')).toBeVisible();
+    await expect(page.locator('a[href*="/admin/alerts"]')).toHaveCount(0);
+    await expect(page.locator('#dash-alerts')).toHaveCount(0);
+    expect(requested).not.toContain('/api/v1/alerts');
+    expect((await page.request.get('/admin/alerts/')).status()).toBe(404);
+  });
+
   test('密码错误时给出可读提示，且不显示后端英文 detail', async ({page}) => {
     await page.goto('/admin/login');
     await page.getByTestId('login-username').fill('admin');
@@ -50,8 +71,13 @@ test.describe('登录', () => {
     await page.getByTestId('login-submit').click();
 
     await expect(page.getByTestId('login-code')).toBeVisible();
+    await expect(
+      page.getByRole('switch', {name: /信任|Trust this device/}),
+    ).toHaveCount(0);
+    const challenge = page.waitForRequest('**/api/v1/auth/2fa/challenges');
     await page.getByTestId('login-code').fill('123456');
     await page.getByTestId('login-verify').click();
+    expect((await challenge).postDataJSON()).not.toHaveProperty('trust_device');
 
     await expect(page.getByRole('heading', {level: 1})).toContainText(
       /仪表盘|Dashboard/,
@@ -219,4 +245,32 @@ test('绑定两步验证用带 CSRF 的 POST 生成密钥', async ({page}) => {
   expect(request.method()).toBe('POST');
   expect(request.headers()['x-csrf-token']).toBeTruthy();
   await expect(page.locator('#twofa-secret')).not.toHaveValue('');
+});
+
+test('改名成功后继续保存和从旧链接进入都用当前短链接', async ({page}) => {
+  await login(page);
+  await page.goto('/admin/articles/new');
+  const slug = 'rename-' + Date.now();
+  const current = slug + '-new';
+  const title = page.getByTestId('editor-title');
+  const field = page.getByTestId('editor-slug');
+  const save = page.getByTestId('editor-save');
+  await title.fill('Rename regression');
+  await field.fill(slug);
+  await page.getByTestId('editor-content').fill('正文');
+  await save.click();
+  await expect(page).toHaveURL(new RegExp('slug=' + slug + '$'));
+  await expect(save).toBeEnabled();
+  await field.fill(current);
+  await save.click();
+  await expect(page).toHaveURL(new RegExp('slug=' + current + '$'));
+  await title.fill('Saved after rename');
+  const response = page.waitForResponse(r => r.request().method() === 'PATCH');
+  await save.click();
+  const result = await response;
+  expect(result.url()).toMatch(new RegExp('/articles/' + current + '$'));
+  expect(result.status()).toBe(200);
+  await page.goto('/admin/articles/edit?slug=' + slug);
+  await expect(title).toHaveValue('Saved after rename');
+  await expect(page).toHaveURL(new RegExp('slug=' + current + '$'));
 });

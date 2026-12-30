@@ -109,7 +109,23 @@ const libHttp = (() => {
       return [...this.jar].map(([k, v]) => `${k}=${v}`).join('; ');
     }
     get csrf() {
-      return decodeURIComponent(this.jar.get('csrf_token') || '');
+      return decodeURIComponent(
+        this.jar.get(this.cookieName('csrf_token')) || '',
+      );
+    }
+
+    /**
+     * The name the server uses for a session cookie. Secure cookies carry the
+     * `__Host-` / `__Secure-` prefix, dev cookies do not; the jar tells which
+     * flavour this client received.
+     */
+    cookieName(name) {
+      for (const prefix of ['__Host-', '__Secure-']) {
+        if (this.jar.has(prefix + name)) {
+          return prefix + name;
+        }
+      }
+      return name;
     }
 
     absorb(res) {
@@ -118,7 +134,13 @@ const libHttp = (() => {
         const pair = sc.split(';')[0];
         const i = pair.indexOf('=');
         if (i > 0) {
-          this.jar.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim());
+          const name = pair.slice(0, i).trim();
+          // An expired cookie is a deletion; keeping it would replay a dead name.
+          if (/(?:^|;\s*)Max-Age=0(?:;|$)/i.test(sc)) {
+            this.jar.delete(name);
+          } else {
+            this.jar.set(name, pair.slice(i + 1).trim());
+          }
         }
       }
     }
@@ -1974,26 +1996,39 @@ const suiteHeaders = (() => {
       // Reuse the Set-Cookie captured at the initial login (avoids an extra 2FA challenge).
       const captured = owner.initialSetCookies || [];
       if (captured.length) {
-        const one = name => captured.find(c => c.startsWith(name + '=')) || '';
+        const one = name =>
+          captured.find(c =>
+            new RegExp(`^(?:__Host-|__Secure-)?${name}=`).test(c),
+          ) || '';
         const access = one('access_token');
         const refresh = one('refresh_token');
         const csrfC = one('csrf_token');
         const flag = (line, f) => new RegExp(f, 'i').test(line);
+        // Secure cookies must carry the prefixes, and `__Host-` additionally
+        // forbids Domain and anything but Path=/.
+        const hostPrefixOk = line =>
+          !line ||
+          (line.startsWith('__Host-') &&
+            /Path=\/(?:;|$)/i.test(line) &&
+            !flag(line, 'domain='));
         const accessOk =
           !!access &&
           flag(access, 'httponly') &&
           flag(access, 'secure') &&
-          flag(access, 'samesite=strict');
+          flag(access, 'samesite=strict') &&
+          hostPrefixOk(access);
         const refreshOk =
           !!refresh &&
           flag(refresh, 'httponly') &&
           flag(refresh, 'secure') &&
-          /Path=\/api\/v1\/auth/i.test(refresh);
+          /Path=\/api\/v1\/auth/i.test(refresh) &&
+          (!refresh.startsWith('__Host-') || hostPrefixOk(refresh));
         const csrfOk =
           !!csrfC &&
           flag(csrfC, 'secure') &&
           flag(csrfC, 'samesite=strict') &&
-          !flag(csrfC, 'httponly');
+          !flag(csrfC, 'httponly') &&
+          hostPrefixOk(csrfC);
         ctx.check({
           id: 'HDR-09',
           suite: '安全响应头',
@@ -2002,7 +2037,7 @@ const suiteHeaders = (() => {
           endpoint: 'POST /api/v1/auth/sessions + /auth/2fa/challenges',
           ok: accessOk && refreshOk && csrfOk,
           expected:
-            'access/refresh: HttpOnly+Secure+SameSite=Strict；csrf_token: Secure+Strict 且可被 JS 读取',
+            'access/refresh: HttpOnly+Secure+SameSite=Strict；csrf_token: Secure+Strict 且可被 JS 读取；Secure 时名字带 __Host-/__Secure- 前缀',
           actual: `access=${accessOk} refresh=${refreshOk} csrf=${csrfOk}`,
           evidence: `Set-Cookie: ${captured
             .map(c => c.split(';')[0])
@@ -2228,7 +2263,7 @@ const suiteAuth = (() => {
       });
 
       // ---- JWT tampering --------------------------------------------------------
-      const token = owner.jar.get('access_token');
+      const token = owner.jar.get(owner.cookieName('access_token'));
       if (token && token.split('.').length === 3) {
         const d = decodeJwt(token);
         const forgedPayload = {
@@ -2241,7 +2276,7 @@ const suiteAuth = (() => {
         const hdr = {...d.header, alg: 'none'};
         const forged = `${b64url(JSON.stringify(hdr))}.${b64url(JSON.stringify(forgedPayload))}.`;
         const probe = new Client({baseUrl: base, label: 'forged'});
-        probe.jar.set('access_token', forged);
+        probe.jar.set(owner.cookieName('access_token'), forged);
         const r = await probe.get('/users/me', {retry: 0, csrf: false});
         ctx.check({
           id: 'AUTH-03',
@@ -2267,7 +2302,7 @@ const suiteAuth = (() => {
         const tampered = token.split('.');
         tampered[1] = b64url(JSON.stringify(forgedPayload));
         const probe2 = new Client({baseUrl: base, label: 'tampered'});
-        probe2.jar.set('access_token', tampered.join('.'));
+        probe2.jar.set(owner.cookieName('access_token'), tampered.join('.'));
         const r2 = await probe2.get('/users/me', {retry: 0, csrf: false});
         ctx.check({
           id: 'AUTH-04',
@@ -2570,11 +2605,16 @@ const suiteAuth = (() => {
 
       // ---- login throttling (opt-in only) --------------------------------------
       if (cfg.flags.aggressive) {
+        // Failures are counted per account and per (account, source IP), so the
+        // throttle only shows up when the same username is hammered from here.
+        const bruteUser =
+          'zzbrute-' + ctx.runId.replace(/[^a-z0-9]/g, '').slice(0, 8);
         let saw429 = false;
-        for (let i = 0; i < 8; i++) {
+        let attempts = 0;
+        for (; attempts < 14; attempts++) {
           const r = await anon.post(
             '/auth/sessions',
-            {username: 'zzbrute_' + i, password: 'x'},
+            {username: bruteUser, password: 'x'},
             {retry: 0},
           );
           if (r.status === 429) {
@@ -2585,11 +2625,11 @@ const suiteAuth = (() => {
         }
         ctx.attackProbe({
           suite: '暴力破解',
-          payload: '8 次错误登录',
+          payload: `${attempts + 1} 次错误登录（同一账号）`,
           target: 'POST /auth/sessions',
           verdict: saw429 ? 'blocked' : 'inconclusive',
           status: saw429 ? 429 : 401,
-          detail: saw429 ? '触发 429 限流' : '未在 8 次内触发限流',
+          detail: saw429 ? '触发 429 限流' : '未在 14 次内触发限流',
         });
         ctx.check({
           id: 'AUTH-10',
@@ -2598,8 +2638,8 @@ const suiteAuth = (() => {
           sev: 'P2',
           endpoint: 'POST /api/v1/auth/sessions',
           ok: saw429,
-          expected: '连续失败后返回 429',
-          actual: saw429 ? '已触发 429' : '8 次均未限流',
+          expected: '同一账号连续失败 10 次后返回 429',
+          actual: saw429 ? '已触发 429' : `${attempts} 次均未限流`,
         });
       }
     },
@@ -4196,8 +4236,8 @@ const suiteXss = (() => {
         name,
         value,
         domain: host,
-        path: name === 'refresh_token' ? '/api/v1/auth' : '/',
-        httpOnly: name !== 'csrf_token',
+        path: name.endsWith('refresh_token') ? '/api/v1/auth' : '/',
+        httpOnly: !name.endsWith('csrf_token'),
         secure: true,
         sameSite: 'Strict',
       }));

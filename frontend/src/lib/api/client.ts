@@ -3,7 +3,8 @@
  *
  * 硬性约定（frontend-design.md §6、frontend-ai-prompt.md §3.1）：
  * 1. 组件里**禁止**直接 `fetch`，一律走这里；
- * 2. 写操作必须带 `X-CSRF-Token`（值来自 JS 可读的 `csrf_token` Cookie）；
+ * 2. 写操作必须带 `X-CSRF-Token`（值来自 JS 可读的 CSRF Cookie，名字见
+ *    [`CSRF_COOKIE_NAMES`]，读取见 [`readCsrfToken`]）；
  * 3. `POST` 必须带 `Idempotency-Key`；
  * 4. **401 刷新必须单飞**：并发 401 只发一次 `PUT /auth/sessions/current`，
  *    其余请求排队等同一个 Promise；每个请求最多重放一次；
@@ -20,6 +21,8 @@ import {
   SessionExpiredError,
   TimeoutError,
 } from './errors';
+import {CSRF_COOKIE_NAMES} from './csrf-cookie';
+import {newIdempotencyKey} from './idempotency';
 import type {Envelope, FieldError, ProblemDetails} from './types';
 
 /** 可注入的运行时依赖（便于单测替换，不在业务代码里改）。 */
@@ -49,6 +52,18 @@ const AUTH_EXEMPT_PATHS = new Set([
   '/auth/2fa/challenges',
 ]);
 
+/** 读取 CSRF token：走可注入的 `readCookie`，默认实现读 `document.cookie`。 */
+export function readCsrfToken(): string | null {
+  for (const name of CSRF_COOKIE_NAMES) {
+    const token = apiClientOptions.readCookie(name);
+    if (token) {
+      return token;
+    }
+  }
+  return null;
+}
+
+/** 按名字读一个 Cookie。CSRF 走 `readCsrfToken`（要同时看带前缀的名字）。 */
 function defaultReadCookie(name: string): string | null {
   if (typeof document === 'undefined') {
     return null;
@@ -83,7 +98,7 @@ export const apiClientOptions: ApiClientOptions = {
   readCookie: defaultReadCookie,
   onSessionExpired: null,
   onSessionRefreshed: null,
-  generateIdempotencyKey: () => crypto.randomUUID(),
+  generateIdempotencyKey: newIdempotencyKey,
 };
 
 /** 恢复默认配置（单测用）。 */
@@ -94,7 +109,7 @@ export function resetApiClient(): void {
   apiClientOptions.readCookie = defaultReadCookie;
   apiClientOptions.onSessionExpired = null;
   apiClientOptions.onSessionRefreshed = null;
-  apiClientOptions.generateIdempotencyKey = () => crypto.randomUUID();
+  apiClientOptions.generateIdempotencyKey = newIdempotencyKey;
   refreshPromise = null;
   refreshCount = 0;
 }
@@ -198,7 +213,7 @@ function applyCsrf(
   if (!isWrite(method) || policy === 'skip') {
     return;
   }
-  const token = apiClientOptions.readCookie('csrf_token');
+  const token = readCsrfToken();
   if (token) {
     headers.set('X-CSRF-Token', token);
   } else if (policy !== 'optional' && !AUTH_EXEMPT_PATHS.has(path)) {

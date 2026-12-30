@@ -1,4 +1,5 @@
 use super::authorization;
+use crate::api::dto::responses as wire;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
 use crate::api::{handlers, json};
@@ -27,7 +28,12 @@ const PUBLIC_KEYS: &[&str] = &[
 ];
 
 /// `GET /api/v1/settings`
-#[utoipa::path(get, path = "/api/v1/settings", tag = "settings", responses((status = 200, description = "Settings")))]
+#[utoipa::path(
+    get,
+    path = "/api/v1/settings",
+    tag = "settings",
+    responses((status = 200, description = "Settings", body = wire::ApiResponse<wire::SettingsData>))
+)]
 pub async fn get_settings(
     State(state): State<AppState>,
     user: crate::api::middleware::auth::MaybeUser,
@@ -43,11 +49,23 @@ pub async fn get_settings(
             map.insert(row.key, row.value);
         }
     }
+    if let Some(origin) = state.config().auth.site_origin() {
+        map.insert("site.base_url".into(), Value::String(origin.to_owned()));
+        if show_all {
+            map.insert("security.site_url_managed".into(), Value::Bool(true));
+        }
+    }
     json::ok(Value::Object(map)).into_response()
 }
 
 /// `PATCH /api/v1/settings`
-#[utoipa::path(patch, path = "/api/v1/settings", tag = "settings", responses((status = 200, description = "Updated")))]
+#[utoipa::path(
+    patch,
+    path = "/api/v1/settings",
+    tag = "settings",
+    request_body = Object,
+    responses((status = 200, description = "Updated", body = wire::ApiResponse<wire::SettingsData>))
+)]
 pub async fn patch_settings(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -71,6 +89,12 @@ async fn try_patch_settings(
     let current = catalog::settings_for_update(&mut tx)
         .await
         .map_err(handlers::internal)?;
+    if state.config().auth.site_origin().is_some() && body.contains_key("site.base_url") {
+        return Err(AppError::Validation(vec![FieldError {
+            field: "site.base_url".into(),
+            message: "managed by BLOG_PUBLIC_BASE_URL".into(),
+        }]));
+    }
     validate_pagination(&body, &current)?;
     let errors: Vec<_> = body
         .iter()
@@ -103,17 +127,7 @@ async fn try_patch_settings(
 
 /// `site.base_url` 必须是绝对 http(s) URL：canonical / sitemap / RSS 都以它为前缀。
 fn is_absolute_http_url(value: &str) -> bool {
-    if value.trim() != value || value.contains(char::is_whitespace) {
-        return false;
-    }
-    let lower = value.to_ascii_lowercase();
-    let rest = lower
-        .strip_prefix("https://")
-        .or_else(|| lower.strip_prefix("http://"));
-    rest.is_some_and(|rest| {
-        let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
-        !host.is_empty() && host != "."
-    })
+    crate::config::valid_origin(value)
 }
 
 fn setting_error(

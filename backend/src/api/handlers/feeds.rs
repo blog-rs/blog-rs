@@ -43,8 +43,13 @@ fn setting<'a>(settings: &'a [catalog::SettingRow], key: &str) -> &'a str {
         .unwrap_or_default()
 }
 
-fn base_url(settings: &[catalog::SettingRow]) -> String {
-    escape(setting(settings, "site.base_url").trim_end_matches('/'))
+fn base_url(state: &AppState, settings: &[catalog::SettingRow]) -> String {
+    let origin = state
+        .config()
+        .auth
+        .site_origin()
+        .unwrap_or_else(|| setting(settings, "site.base_url"));
+    escape(origin.trim_end_matches('/'))
 }
 
 /// Latest Chinese articles.
@@ -73,7 +78,7 @@ async fn feed(state: &AppState, locale: &str, prefix: &str) -> Result<Response, 
     let settings = catalog::list_settings(state.db())
         .await
         .map_err(|e| AppError::Internal(e.into()))?;
-    let base = base_url(&settings);
+    let base = base_url(state, &settings);
     let title = escape(setting(&settings, "site.title"));
     let description = match setting(&settings, "site.description") {
         "" if locale == "en" => "Latest articles".to_owned(),
@@ -127,7 +132,7 @@ pub async fn sitemap(
     let settings = catalog::list_settings(state.db())
         .await
         .map_err(|e| AppError::Internal(e.into()))?;
-    let base = base_url(&settings);
+    let base = base_url(&state, &settings);
     let namespace = "http://www.sitemaps.org/schemas/sitemap/0.9";
     let mut body;
     if part.is_none() {

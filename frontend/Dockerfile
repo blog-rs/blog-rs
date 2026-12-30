@@ -29,7 +29,11 @@ ARG BLOG_ENV=prod
 ARG BLOG_SITE_URL
 ARG BLOG_API_ORIGIN
 ARG BLOG_ALLOW_EMPTY_SITE=false
-RUN ASTRO_TELEMETRY_DISABLED=1 pnpm build \
+# Only the build step can read the optional BuildKit secret.
+RUN --mount=type=secret,id=blog_ci_token \
+    if [ -s /run/secrets/blog_ci_token ]; then \
+      BLOG_CI_TOKEN="$(cat /run/secrets/blog_ci_token)" && export BLOG_CI_TOKEN; \
+    fi && ASTRO_TELEMETRY_DISABLED=1 pnpm build \
     && test -f dist/sitemap-index.xml && chmod -R a+rX dist
 
 FROM docker.io/library/rust:1.99-alpine@sha256:44819b27be4c97b0e4d7203bd2e02c4820f97700211b6a37fb4c246a2de59383 AS builder

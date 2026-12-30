@@ -1,4 +1,5 @@
 use super::{content_error, present_category, slugify};
+use crate::api::dto::responses as wire;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
 use crate::api::{handlers, json};
@@ -14,7 +15,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 /// Category details and optional parent category.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CategoryBody {
     name: String,
     slug: Option<String>,
@@ -23,7 +24,13 @@ pub struct CategoryBody {
 }
 
 /// `POST /api/v1/categories`
-#[utoipa::path(post, path = "/api/v1/categories", tag = "categories", responses((status = 201, description = "Created")))]
+#[utoipa::path(
+    post,
+    path = "/api/v1/categories",
+    tag = "categories",
+    request_body = CategoryBody,
+    responses((status = 201, description = "Created", body = wire::ApiResponse<wire::CategoryData>))
+)]
 pub async fn create_category(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -78,7 +85,8 @@ async fn try_create_category(
     path = "/api/v1/categories/{key}",
     tag = "categories",
     params(("key" = Uuid, Path, description = "Category id")),
-    responses((status = 200, description = "Updated"))
+    request_body = CategoryBody,
+    responses((status = 200, description = "Updated", body = wire::ApiResponse<wire::CategoryData>))
 )]
 pub async fn update_category(
     State(state): State<AppState>,
@@ -140,7 +148,7 @@ async fn try_update_category(
     path = "/api/v1/categories/{key}",
     tag = "categories",
     params(("key" = Uuid, Path, description = "Category id")),
-    responses((status = 200, description = "Deleted"))
+    responses((status = 200, description = "Deleted", body = wire::ApiResponse<wire::Deleted>))
 )]
 pub async fn delete_category(
     State(state): State<AppState>,

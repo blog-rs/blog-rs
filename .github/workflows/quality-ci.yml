@@ -65,7 +65,41 @@ jobs:
         run: |
           yamllint --strict -c .yamllint.yaml \
             .github/workflows .yamllint.yaml compose.yaml \
-            backend/compose.yaml frontend/pnpm-workspace.yaml packaging/*.yaml
+            backend/compose.yaml frontend/pnpm-workspace.yaml packaging/*.yaml \
+            compose.monitoring.yaml monitoring trivy.yaml
+      - name: Check private monitoring configuration and alert behavior
+        env:
+          BLOG_METRICS_TOKEN: ci-fixture
+          BLOG_GRAFANA_ADMIN_PASSWORD: ci-fixture-grafana
+        run: |
+          for base in compose.yaml backend/compose.yaml; do
+            docker compose -f "$base" config --format json | jq -e '
+              [.services | to_entries[] | select(.value.ports | length > 0) | .key] == ["frontend"]
+              and [.services.frontend.ports[].target] == [8080]
+              and ((.services.backend // .services.app).environment.BLOG_METRICS_BIND // "") == ""
+              and (.services.frontend.environment.BLOG_GATEWAY_METRICS_BIND // "") == ""
+            '
+          done
+          docker compose -f compose.yaml -f compose.monitoring.yaml config --format json | jq -e '
+            . as $config |
+            ([.services | to_entries[] | select(.value.ports | length > 0) | .key] | sort) == ["frontend","grafana"]
+            and [.services.frontend.ports[].target] == [8080]
+            and [.services.grafana.ports[] | [.host_ip, .target]] == [["127.0.0.1",3000]]
+            and all((.services.prometheus, .services.pushgateway, .services.alertmanager, .services.grafana)
+              | .networks | keys[]; $config.networks[.].internal)
+            and .services.grafana.environment.GF_ANALYTICS_REPORTING_ENABLED == "false"
+          '
+          prometheus=$(awk '/image: prom\/prometheus:/ {print $2}' compose.monitoring.yaml)
+          alertmanager=$(awk '/image: prom\/alertmanager:/ {print $2}' compose.monitoring.yaml)
+          printf '%s' "$BLOG_METRICS_TOKEN" > "$RUNNER_TEMP/blog_metrics_token"
+          chmod 644 "$RUNNER_TEMP/blog_metrics_token"
+          docker run --rm --network none -v "$PWD/monitoring:/mon:ro" \
+            -v "$RUNNER_TEMP/blog_metrics_token:/run/secrets/blog_metrics_token:ro" \
+            --entrypoint /bin/promtool "$prometheus" check config /mon/prometheus.yml
+          docker run --rm --network none -v "$PWD/monitoring:/mon:ro" \
+            --entrypoint /bin/promtool "$prometheus" test rules /mon/tests/rules.test.yml
+          docker run --rm --network none -v "$PWD/monitoring:/mon:ro" \
+            --entrypoint /bin/amtool "$alertmanager" check-config /mon/alertmanager.yml
       - name: Check root JS script style (prettier and eslint)
         working-directory: frontend
         run: |

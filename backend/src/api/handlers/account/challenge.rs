@@ -1,10 +1,10 @@
-use super::{challenge_cookie, invalid_code, seal_key};
+use super::{challenge_cookie, invalid_code, totp_code_matches};
 use crate::api::dto::auth::LoginStatus;
+use crate::api::dto::responses as wire;
 use crate::api::handlers::auth::session_response;
 use crate::api::handlers::setup::{client_ip, map_auth_error, request_id};
 use crate::api::state::AppState;
 use crate::auth;
-use crate::auth::totp;
 use crate::error::{AppError, AppResult};
 use crate::kv::KvStore;
 use crate::repo::factors;
@@ -30,7 +30,13 @@ pub struct ChallengeBody {
 }
 
 /// `POST /api/v1/auth/2fa/challenges`
-#[utoipa::path(post, path = "/api/v1/auth/2fa/challenges", tag = "auth", responses((status = 200, description = "Session established")))]
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/2fa/challenges",
+    tag = "auth",
+    request_body = ChallengeBody,
+    responses((status = 200, description = "Session established", body = wire::ApiResponse<wire::LoginData>))
+)]
 pub async fn challenge(
     State(state): State<AppState>,
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
@@ -58,7 +64,7 @@ async fn verify_challenge(
     headers: &HeaderMap,
     body: &ChallengeBody,
 ) -> AppResult<Uuid> {
-    let id = challenge_cookie(headers)?;
+    let id = challenge_cookie(state, headers)?;
     let user_id = state
         .auth()
         .pending_challenge(&id, true)
@@ -83,17 +89,7 @@ async fn verify_challenge(
         .ok_or_else(invalid_code)?;
     let mut recovery = None;
     let verified = match body.method.as_str() {
-        "totp" => factor
-            .totp_secret_enc
-            .as_deref()
-            .and_then(|sealed| totp::open(&seal_key(state), sealed))
-            .is_some_and(|secret| {
-                totp::accept(
-                    &secret,
-                    &body.code,
-                    jiff::Timestamp::now().as_second().max(0) as u64,
-                )
-            }),
+        "totp" => totp_code_matches(state, user_id, &factor, &body.code).await?,
         "recovery_code" => {
             let mut tx = state
                 .db()

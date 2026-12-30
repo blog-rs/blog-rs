@@ -83,6 +83,9 @@ pub enum ArticleError {
     /// 当前状态不允许执行该操作。
     #[error("only published articles can be archived")]
     InvalidArchive,
+    /// 审核请求的前置状态已失效。
+    #[error("article is not in a reviewable state")]
+    InvalidReview,
     /// 待审或站点要求审批的文章不能直接发布或定时。
     #[error("article requires administrator approval")]
     ApprovalRequired,

@@ -1,4 +1,5 @@
 use super::{Peer, actor_of, article_data, articles};
+use crate::api::dto::responses as wire;
 use crate::api::json;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
@@ -44,7 +45,7 @@ pub struct ArticlePatch {
     tag = "articles",
     params(("key" = String, Path, description = "Slug")),
     request_body = ArticlePatch,
-    responses((status = 200, description = "Updated"))
+    responses((status = 200, description = "Updated", body = wire::ApiResponse<wire::ArticleDetail>))
 )]
 pub async fn update_article(
     State(state): State<AppState>,
@@ -98,7 +99,7 @@ pub async fn update_article(
     path = "/api/v1/articles/{key}",
     tag = "articles",
     params(("key" = String, Path, description = "Slug")),
-    responses((status = 200, description = "Deleted"))
+    responses((status = 200, description = "Deleted", body = wire::ApiResponse<wire::Deleted>))
 )]
 pub async fn delete_article(
     State(state): State<AppState>,

@@ -1,4 +1,5 @@
 use super::{Peer, actor_of, article_data, articles};
+use crate::api::dto::responses as wire;
 use crate::api::json;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
@@ -22,6 +23,9 @@ use uuid::Uuid;
 pub struct ArticleStatusBody {
     /// Target lifecycle state: `published`, `archived`, `scheduled`, `approved`, or `rejected`.
     pub status: String,
+    /// For review actions, only act if this is still the current state.
+    /// A stale review receives 409 without a successful audit event.
+    pub expected_status: Option<String>,
     /// Required when `status` is `scheduled` (RFC 3339 with explicit offset).
     pub publish_at: Option<Timestamp>,
 }
@@ -35,8 +39,8 @@ pub struct ArticleStatusBody {
     params(("id" = Uuid, Path, description = "Article id")),
     request_body = ArticleStatusBody,
     responses(
-        (status = 200, description = "Status transitioned"),
-        (status = 409, description = "Invalid state transition"),
+        (status = 200, description = "Status transitioned", body = wire::ApiResponse<wire::ArticleTransition>),
+        (status = 409, description = "Invalid state transition", body = crate::error::ProblemDetails),
         (status = 422, description = "Validation failed")
     )
 )]
@@ -81,19 +85,18 @@ async fn transition(
                 .map_err(article_data::map_article)?;
             "archived"
         }
-        "approved" => {
+        "approved" | "rejected" => {
             user.require_admin()?;
-            svc.approve(actor, id)
+            let updated = svc
+                .review(
+                    actor,
+                    id,
+                    body.status == "approved",
+                    body.expected_status.as_deref(),
+                )
                 .await
                 .map_err(article_data::map_article)?;
-            "published"
-        }
-        "rejected" => {
-            user.require_admin()?;
-            svc.reject(actor, id)
-                .await
-                .map_err(article_data::map_article)?;
-            "draft"
+            return Ok(json!({ "status": updated }));
         }
         "scheduled" => {
             let publish_at = body.publish_at.ok_or_else(|| {

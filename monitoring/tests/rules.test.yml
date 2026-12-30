@@ -1,0 +1,199 @@
+rule_files: [../blog.rules.yml]
+evaluation_interval: 1m
+tests:
+  - name: Latest complete snapshot wins independently for each site and recovers
+    interval: 1m
+    input_series:
+      - series: 'blog_eol_last_check_timestamp_seconds{job="blog-eol",blog_site="one"}'
+        values: '5+0x8'
+      - series: 'blog_eol_check_interval_seconds{job="blog-eol",blog_site="one"}'
+        values: '3600+0x8'
+      - series: 'blog_dependency_eol_status{job="blog-eol",blog_site="one",product="postgresql",verdict="ended"}'
+        values: '1+0x8'
+      - series: 'blog_eol_last_check_timestamp_seconds{job="blog-backend",blog_site="one",instance="app"}'
+        values: '_ _ 120+0x6'
+      - series: 'blog_eol_check_interval_seconds{job="blog-backend",blog_site="one",instance="app"}'
+        values: '_ _ 3600+0x6'
+      - series: >-
+          blog_dependency_eol_status{job="blog-backend",blog_site="one",instance="app",
+          product="postgresql",verdict="supported"}
+        values: '_ _ 1+0x6'
+      - series: 'blog_eol_last_check_timestamp_seconds{job="blog-eol",blog_site="two"}'
+        values: '10+0x8'
+      - series: 'blog_eol_check_interval_seconds{job="blog-eol",blog_site="two"}'
+        values: '3600+0x8'
+      - series: 'blog_dependency_eol_status{job="blog-eol",blog_site="two",product="valkey",verdict="approaching"}'
+        values: '1+0x8'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: BlogDependencyEolEnded
+        exp_alerts:
+          - exp_labels: {blog_site: one, product: postgresql, verdict: ended, severity: critical}
+            exp_annotations: {summary: 'postgresql 已停止维护，请升级到受支持的版本'}
+      - eval_time: 4m
+        alertname: BlogDependencyEolEnded
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: BlogDependencyEolApproaching
+        exp_alerts:
+          - exp_labels: {blog_site: two, product: valkey, verdict: approaching, severity: warning}
+            exp_annotations: {summary: 'valkey 即将停止维护，请安排升级'}
+
+  - name: A strict failed check remains visible after the process exits with no duplicate warning
+    interval: 1m
+    input_series:
+      - series: 'blog_eol_last_check_timestamp_seconds{job="blog-eol",blog_site="one"}'
+        values: '5+0x8'
+      - series: 'blog_eol_check_interval_seconds{job="blog-eol",blog_site="one"}'
+        values: '3600+0x8'
+      - series: 'blog_dependency_eol_status{job="blog-eol",blog_site="one",product="redis",verdict="unavailable"}'
+        values: '1+0x8'
+      - series: 'blog_dependency_eol_strict_failure{job="blog-eol",blog_site="one",product="redis"}'
+        values: '1+0x8'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: BlogDependencyStrictCheckFailed
+        exp_alerts:
+          - exp_labels: {blog_site: one, product: redis, severity: critical}
+            exp_annotations: {summary: 'redis 未通过严格检查，当前配置将拒绝启动'}
+      - eval_time: 6m
+        alertname: BlogDependencyLifecycleUnknown
+        exp_alerts: []
+
+  - name: An old push expires and an empty site triggers a missing snapshot warning
+    interval: 1m
+    input_series:
+      - series: 'blog_eol_last_check_timestamp_seconds{job="blog-eol",blog_site="one"}'
+        values: '1+0x150'
+      - series: 'blog_eol_check_interval_seconds{job="blog-eol",blog_site="one"}'
+        values: '3600+0x150'
+      - series: 'blog_dependency_eol_status{job="blog-eol",blog_site="one",product="postgresql",verdict="ended"}'
+        values: '1+0x150'
+      - series: 'up{job="blog-backend",blog_site="two"}'
+        values: '1+0x150'
+    alert_rule_test:
+      - eval_time: 135m
+        alertname: BlogDependencyEolEnded
+        exp_alerts: []
+      - eval_time: 135m
+        alertname: BlogEolCheckStale
+        exp_alerts:
+          - exp_labels: {blog_site: one, severity: warning}
+            exp_annotations: {summary: '没有有效的生命周期检查结果，请检查后台任务和 Pushgateway'}
+          - exp_labels: {blog_site: two, severity: warning}
+            exp_annotations: {summary: '没有有效的生命周期检查结果，请检查后台任务和 Pushgateway'}
+
+  - name: CI and public traffic use separate alert counters on both services
+    interval: 1m
+    input_series:
+      - series: 'blog_rate_limit_rejections_total{job="blog-backend",blog_site="one",bucket="ci-read"}'
+        values: '0+15x8'
+      - series: 'blog_gateway_rejections_total{job="blog-gateway",blog_site="one",reason="rate_limit"}'
+        values: '0+15x8'
+      - series: 'blog_gateway_rejections_total{job="blog-gateway",blog_site="two",reason="ci_rate_limit"}'
+        values: '0+15x8'
+      - series: 'blog_rate_limit_rejections_total{job="blog-backend",blog_site="two",bucket="api-write"}'
+        values: '0+15x8'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: BlogCiRateLimited
+        exp_alerts:
+          - exp_labels: {blog_site: one, job: blog-backend, severity: warning}
+            exp_annotations: {summary: 'blog-backend 的 CI 读取配额持续耗尽，请检查并发构建'}
+          - exp_labels: {blog_site: two, job: blog-gateway, severity: warning}
+            exp_annotations: {summary: 'blog-gateway 的 CI 读取配额持续耗尽，请检查并发构建'}
+      - eval_time: 8m
+        alertname: BlogVisitorRateLimited
+        exp_alerts:
+          - exp_labels: {blog_site: one, job: blog-gateway, severity: warning}
+            exp_annotations: {summary: 'blog-gateway 持续触发访客限流，请核对流量与代理配置'}
+          - exp_labels: {blog_site: two, job: blog-backend, severity: warning}
+            exp_annotations: {summary: 'blog-backend 持续触发访客限流，请核对流量与代理配置'}
+
+  - name: Ignore tiny samples and make dependency failure actionable
+    interval: 1m
+    input_series:
+      - series: 'blog_http_requests_total{job="blog-backend",blog_site="small",status="500"}'
+        values: '0+1x10'
+      - series: 'blog_http_requests_total{job="blog-backend",blog_site="large",status="500"}'
+        values: '0+10x10'
+      - series: 'blog_http_requests_total{job="blog-backend",blog_site="large",status="200"}'
+        values: '0+90x10'
+      - series: 'blog_dependency_up{job="blog-backend",blog_site="small",dependency="valkey"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BlogHighErrorRate
+        exp_alerts:
+          - exp_labels: {blog_site: large, job: blog-backend, severity: critical}
+            exp_annotations: {summary: 'blog-backend 的 5xx 比例持续超过 5%'}
+      - eval_time: 10m
+        alertname: BlogDependencyDown
+        exp_alerts:
+          - exp_labels: {blog_site: small, job: blog-backend, dependency: valkey, severity: critical}
+            exp_annotations: {summary: 'valkey 连续探测失败'}
+
+  - name: A rejected reload and a dropped notification are visible on an otherwise healthy host
+    interval: 1m
+    input_series:
+      - series: 'prometheus_config_last_reload_successful{job="blog-prometheus",blog_site="one"}'
+        values: '0+0x6'
+      - series: 'prometheus_notifications_dropped_total{job="blog-prometheus",blog_site="one"}'
+        values: '0+1x6'
+      - series: 'prometheus_rule_evaluation_failures_total{job="blog-prometheus",blog_site="one",rule_group="rules"}'
+        values: '0+1x6'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: BlogMonitoringReloadFailed
+        exp_alerts:
+          - exp_labels: {blog_site: one, job: blog-prometheus, severity: warning}
+            exp_annotations: {summary: 'blog-prometheus 配置重新加载失败，仍在使用上一版配置'}
+      - eval_time: 6m
+        alertname: BlogMonitoringRulesFailed
+        exp_alerts:
+          - exp_labels: {blog_site: one, job: blog-prometheus, severity: warning, rule_group: rules}
+            exp_annotations: {summary: 'Prometheus 规则组 rules 计算失败或多次错过执行时间'}
+      - eval_time: 6m
+        alertname: BlogAlertDeliveryFailed
+        exp_alerts:
+          - exp_labels: {blog_site: one, job: blog-prometheus, severity: warning}
+            exp_annotations: {summary: '告警发送异常，请检查 Alertmanager 和通知接收端'}
+
+  - name: Count UTC calendar days from a date including an EOL that passes between checks
+    interval: 1m
+    input_series:
+      - series: 'blog_eol_last_check_timestamp_seconds{job="blog-eol",blog_site="one"}'
+        values: '1+0x9'
+      - series: 'blog_eol_check_interval_seconds{job="blog-eol",blog_site="one"}'
+        values: '3600+0x9'
+      - series: 'blog_dependency_eol_timestamp_seconds{job="blog-eol",blog_site="one",product="postgresql"}'
+        values: '172800+0x9'
+      - series: 'blog_dependency_eol_timestamp_seconds{job="blog-eol",blog_site="one",product="valkey"}'
+        values: '-86400+0x9'
+    promql_expr_test:
+      - expr: blog_dependency_eol_days_remaining
+        eval_time: 4m
+        exp_samples:
+          - labels: 'blog_dependency_eol_days_remaining{blog_site="one",product="postgresql"}'
+            value: 2
+          - labels: 'blog_dependency_eol_days_remaining{blog_site="one",product="valkey"}'
+            value: -1
+  - name: Detect a live stalled task without paging on vanished replicas after restart
+    interval: 1m
+    input_series:
+      - series: 'blog_background_last_success_timestamp_seconds{instance="old",task="publish_due"}'
+        values: '0 _ _ _ _ _'
+      - series: 'blog_background_last_success_timestamp_seconds{instance="good",task="publish_due"}'
+        values: '0+60x5'
+      - series: 'blog_background_last_success_timestamp_seconds{instance="bad",task="purge_idempotency"}'
+        values: '0+0x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BlogBackgroundTaskStalled
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: BlogBackgroundTaskStalled
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: bad, task: purge_idempotency}
+            exp_annotations:
+              summary: '后台任务 purge_idempotency 长时间未成功执行'

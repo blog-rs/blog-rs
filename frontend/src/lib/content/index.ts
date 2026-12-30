@@ -18,6 +18,7 @@ import {
   allowEmptySite,
   assertDataSourceAllowed,
   resolveDataSource,
+  resolveDeployEnv,
 } from '../config/build-env.mjs';
 import type {
   Article,
@@ -68,7 +69,7 @@ export function getContentSource(): Promise<ContentSource> {
     const kind = resolveDataSource();
     cached =
       kind === 'api'
-        ? Promise.resolve(createApiContentSource())
+        ? checkedSource(createApiContentSource())
         : createFixtureContentSource().then(source => source);
     if (kind === 'fixtures') {
       // 明确、醒目地提示这是样例数据。
@@ -79,6 +80,13 @@ export function getContentSource(): Promise<ContentSource> {
     }
   }
   return cached;
+}
+
+async function checkedSource(source: ContentSource): Promise<ContentSource> {
+  if (!import.meta.env.DEV || resolveDeployEnv() === 'prod') {
+    await assertSiteHasContent(source);
+  }
+  return source;
 }
 
 /** 单测用：清掉缓存。 */
@@ -98,7 +106,7 @@ export async function assertSiteHasContent(
     return;
   }
   const [articles, pages] = await Promise.all([
-    source.listAllArticles(),
+    source.listAllArticles({status: 'published'}),
     source.listPages(),
   ]);
   if (articles.length === 0 && pages.length === 0) {

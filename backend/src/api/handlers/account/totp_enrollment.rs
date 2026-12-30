@@ -1,4 +1,5 @@
 use super::{recovery_codes, seal_key};
+use crate::api::dto::responses as wire;
 use crate::api::json;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
@@ -16,7 +17,12 @@ use serde_json::json;
 use std::time::Duration;
 
 /// `POST /api/v1/auth/2fa/totp`
-#[utoipa::path(post, path = "/api/v1/auth/2fa/totp", tag = "auth", responses((status = 200, description = "Pending TOTP secret")))]
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/2fa/totp",
+    tag = "auth",
+    responses((status = 200, description = "Pending TOTP secret", body = wire::ApiResponse<wire::TotpEnrollment>))
+)]
 pub async fn setup_totp(
     State(state): State<AppState>,
     user: CurrentUser,
@@ -56,7 +62,13 @@ pub struct CodeBody {
 }
 
 /// `PUT /api/v1/auth/2fa/totp`
-#[utoipa::path(put, path = "/api/v1/auth/2fa/totp", tag = "auth", responses((status = 200, description = "Enabled")))]
+#[utoipa::path(
+    put,
+    path = "/api/v1/auth/2fa/totp",
+    tag = "auth",
+    request_body = CodeBody,
+    responses((status = 200, description = "Enabled", body = wire::ApiResponse<wire::RecoveryCodes>))
+)]
 pub async fn enable_totp(
     State(state): State<AppState>,
     headers: HeaderMap,

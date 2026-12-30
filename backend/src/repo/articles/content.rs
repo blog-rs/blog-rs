@@ -62,7 +62,7 @@ pub async fn insert(conn: &mut PgConnection, new: NewArticle<'_>) -> Result<Arti
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::article_status)
         RETURNING id, slug::text AS slug, title, summary, content_md, reading_minutes, locale,
                   category_id, author_id, status::text AS status, published_at, publish_at,
-                  view_count, allow_comment, require_comment_approval, created_at, updated_at
+                  view_count, allow_comment, require_comment_approval, created_at, updated_at, now() AS read_at
         ",
     )
     .bind(new.slug)

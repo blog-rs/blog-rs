@@ -80,6 +80,8 @@ fn test_http_config(trusted_proxies: Vec<&str>) -> crate::config::HttpConfig {
         shutdown_timeout_secs: 30,
         trust_forwarded_headers: !trusted_proxies.is_empty(),
         trusted_proxies,
+        ci_token_sha256: None,
+        ci_reads_per_minute: 1_200,
         blocked_ips: crate::config::default_blocked_ips(),
     }
 }

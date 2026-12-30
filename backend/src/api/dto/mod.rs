@@ -11,6 +11,7 @@
 //! 普通代码注释（`//`）不受此约束。
 
 pub mod auth;
+pub(crate) mod responses;
 
 use serde::Serialize;
 use utoipa::ToSchema;

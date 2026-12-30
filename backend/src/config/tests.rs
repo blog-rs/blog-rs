@@ -74,7 +74,7 @@ fn prod_without_trusted_proxies_but_trusting_xff_is_rejected() {
 }
 
 #[test]
-fn prod_without_metrics_token_requires_explicit_acknowledgement() {
+fn production_anonymous_scrapes_require_loopback_and_opt_in() {
     let mut config = test_config();
     config.app.env = Environment::Prod;
     // 置为 prod 后必须同时关掉 dev 模式并打开 Secure Cookie，
@@ -88,11 +88,21 @@ fn prod_without_metrics_token_requires_explicit_acknowledgement() {
         "prod 下不配令牌又未显式承认，应拒绝启动"
     );
 
-    // 显式承认只靠网络隔离后，可以启动
+    config.telemetry.metrics_bind = None;
+    assert!(
+        config.validate().is_ok(),
+        "disabled listeners need no credential"
+    );
     config.telemetry.metrics_allow_unauthenticated = true;
+    config.telemetry.metrics_bind = Some("127.0.0.1:9464".parse().unwrap());
     assert!(config.validate().is_ok());
+    config.telemetry.metrics_bind = Some("0.0.0.0:9464".parse().unwrap());
+    assert!(
+        config.validate().is_err(),
+        "remote access always requires a token"
+    );
 
-    // 或者配上令牌，也可以启动
+    // 非回环监听需要令牌。
     config.telemetry.metrics_allow_unauthenticated = false;
     config.telemetry.metrics_token = Some(Secret::new("t"));
     assert!(config.validate().is_ok());
@@ -210,6 +220,8 @@ fn test_config() -> Config {
             safe_mode: false,
         },
         http: HttpConfig {
+            ci_token_sha256: None,
+            ci_reads_per_minute: 1200,
             bind: "127.0.0.1:8080".parse().unwrap(),
             body_limit_bytes: 1024,
             request_timeout_secs: 30,
@@ -233,6 +245,7 @@ fn test_config() -> Config {
         telemetry: TelemetryConfig {
             log_format: LogFormat::Pretty,
             log_filter: "info".to_owned(),
+            metrics_bind: Some("127.0.0.1:9464".parse().unwrap()),
             metrics_token: Some(Secret::new("metrics-secret")),
             metrics_allow_unauthenticated: false,
         },
@@ -250,6 +263,7 @@ fn test_config() -> Config {
             smtp_username: Secret::new(""),
             smtp_password: Secret::new(""),
             smtp_from: "blog@localhost".to_owned(),
+            public_base_url_managed: false,
             public_base_url: "http://127.0.0.1:4321".to_owned(),
             cookie_secure: false,
         },
@@ -259,6 +273,9 @@ fn test_config() -> Config {
             log_token: true,
         },
         eol: EolConfig {
+            pushgateway_url: None,
+            pushgateway_token: None,
+            monitoring_site: "blog".to_owned(),
             allow_stale_cache: false,
             cache_dir: PathBuf::from("./run/eol-cache"),
             connect_timeout_secs: 3,

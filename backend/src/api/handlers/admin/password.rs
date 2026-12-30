@@ -1,3 +1,4 @@
+use crate::api::dto::responses as wire;
 use crate::api::handlers::auth::attach_session_cookies;
 use crate::api::handlers::setup::map_auth_error;
 use crate::api::middleware::auth::CurrentUser;
@@ -31,7 +32,7 @@ pub struct PasswordBody {
     summary = "Change the current user's password",
     description = "Requires the current password. Bumps the user's session version, revokes every other session, and sets a fresh session cookie for this browser.",
     request_body = PasswordBody,
-    responses((status = 200, description = "Changed"))
+    responses((status = 200, description = "Changed", body = wire::ApiResponse<wire::PasswordChanged>))
 )]
 pub async fn change_password(
     State(state): State<AppState>,

@@ -42,6 +42,7 @@ backend/.build.log
 # ---------------------------------------------------------------- Node / Astro
 node_modules/
 frontend/dist/
+frontend/dist-test-only/
 frontend/.astro/
 # pnpm 使用工作区内的 store 与 state（见 frontend/.npmrc）
 frontend/.pnpm-store/

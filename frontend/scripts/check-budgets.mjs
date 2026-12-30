@@ -14,7 +14,10 @@ import {fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {init, parse} from 'es-module-lexer';
 
-const distDir = fileURLToPath(new URL('../dist/', import.meta.url));
+const output = process.argv.includes('--test-only')
+  ? '../dist-test-only/'
+  : '../dist/';
+const distDir = fileURLToPath(new URL(output, import.meta.url));
 const budgets = {
   publicJs: 30,
   publicCss: 20,
@@ -111,16 +114,27 @@ function importsOf(file) {
   return edges;
 }
 
-function dependencyGraph(entries, includeLazy) {
-  const seen = new Set(entries);
-  for (const file of seen) {
+// Follow ordinary dynamic imports at any depth. A deferred reader can
+// itself lazily import diagrams. Shared modules stay in the regular budget.
+function splitGraph(entries) {
+  const ordinary = new Set(entries);
+  const enhancementRoots = new Set();
+  for (const file of ordinary) {
     for (const edge of importsOf(file)) {
-      if (includeLazy || !edge.lazy) {
-        seen.add(edge.path);
+      if (
+        edge.lazy &&
+        /^(?:math-client|mermaid-client)\b/i.test(basename(edge.path))
+      ) {
+        enhancementRoots.add(edge.path);
+      } else {
+        ordinary.add(edge.path);
       }
     }
   }
-  return seen;
+  return {
+    ordinary,
+    enhancement: closure(enhancementRoots, {skip: ordinary}),
+  };
 }
 
 /**
@@ -157,27 +171,9 @@ function check() {
     const page = relative(distDir, file);
     const assets = [...assetsFor(readFileSync(file, 'utf8'))];
     const js = assets.filter(asset => /\.m?js$/.test(asset));
-    const initial = dependencyGraph(js, false);
-    // 由 math-client / mermaid-client 动态引入的整棵子树算「按需增强」，
-    // 从普通延迟加载里剥离，避免重型图形库掩盖真正的回归。
-    const enhancementRoots = new Set();
-    for (const file of js) {
-      for (const edge of importsOf(file)) {
-        if (
-          edge.lazy &&
-          /^(?:math-client|mermaid-client)\b/i.test(basename(edge.path))
-        ) {
-          enhancementRoots.add(edge.path);
-        }
-      }
-    }
-    const enhancement = closure(enhancementRoots, {
-      includeLazy: true,
-      skip: initial,
-    });
-    const deferred = [...dependencyGraph(js, true)].filter(
-      asset => !initial.has(asset) && !enhancement.has(asset),
-    );
+    const initial = closure(js, {includeLazy: false});
+    const {ordinary, enhancement} = splitGraph(js);
+    const deferred = [...ordinary].filter(asset => !initial.has(asset));
     pages.push({
       page,
       admin: page.split(sep)[0] === 'admin',

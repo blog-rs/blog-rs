@@ -96,7 +96,7 @@ export class TimeoutError extends Error {
  */
 export class CsrfTokenMissingError extends Error {
   constructor() {
-    super('[api] 缺少 csrf_token Cookie，写请求已在本地阻断');
+    super('[api] 缺少 CSRF Cookie，写请求已在本地阻断');
     this.name = 'CsrfTokenMissingError';
   }
 }

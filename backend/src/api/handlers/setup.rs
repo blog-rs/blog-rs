@@ -222,12 +222,11 @@ pub async fn complete(
 /// 未初始化门禁的白名单（规格书 §9.1）。
 ///
 /// 未完成初始化时，白名单以外的**所有**端点返回 503 —— 避免未初始化的站点被误用。
-/// 运维端点（`/healthz` `/readyz` `/metrics` `/openapi.json`）也必须在白名单里，
+/// 运维端点（`/healthz` `/readyz` `/openapi.json`）也必须在白名单里，
 /// 否则容器健康检查会失败、K8s 会把实例反复重启。
 const INIT_GATE_ALLOWLIST: &[&str] = &[
     "/healthz",
     "/readyz",
-    "/metrics",
     "/robots.txt",
     "/openapi.json",
     "/api/v1/setup",
@@ -268,6 +267,8 @@ mod tests {
     #[test]
     fn forwarded_chain_stops_at_the_first_untrusted_hop() {
         let config = HttpConfig {
+            ci_token_sha256: None,
+            ci_reads_per_minute: 1200,
             bind: "127.0.0.1:8080".parse().unwrap(),
             body_limit_bytes: 1024,
             request_timeout_secs: 10,

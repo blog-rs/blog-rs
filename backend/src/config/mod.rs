@@ -95,6 +95,10 @@ pub struct AppConfig {
 /// HTTP 服务配置。
 #[derive(Debug, Clone)]
 pub struct HttpConfig {
+    /// SHA-256 digest of the optional build-only read credential.
+    pub ci_token_sha256: Option<Secret>,
+    /// Shared per-credential read budget for the entire backend cluster.
+    pub ci_reads_per_minute: u32,
     /// 监听地址。
     pub bind: SocketAddr,
     /// 请求体大小上限（字节）。上传路由另行放宽。
@@ -153,12 +157,11 @@ pub struct TelemetryConfig {
     pub log_format: LogFormat,
     /// 日志级别过滤指令。
     pub log_filter: String,
-    /// `/metrics` 的访问令牌；为空表示仅允许可信网络访问。
+    /// 独立的指标监听地址，默认不开启。
+    pub metrics_bind: Option<SocketAddr>,
+    /// 独立抓取端口的访问令牌，非回环监听必填。
     pub metrics_token: Option<Secret>,
-    /// 生产环境显式承认 `/metrics` 只靠网络隔离、不做鉴权。
-    ///
-    /// 与 `dev_mode` 采用同一套「必须显式放行」的思路：生产下既没配令牌、
-    /// 又没显式承认，就直接拒绝启动，避免指标端点在无意间裸奔。
+    /// 仅允许生产模式下的回环监听显式启用匿名抓取。
     pub metrics_allow_unauthenticated: bool,
 }
 
@@ -193,6 +196,9 @@ pub struct AuthConfig {
     pub smtp_from: String,
     /// 站点对外地址，用来拼验证链接。
     pub public_base_url: String,
+    /// A deployment explicitly supplied BLOG_PUBLIC_BASE_URL. Keep generated
+    /// links, feeds and browser origin checks on that same public origin.
+    pub public_base_url_managed: bool,
     /// 认证 Cookie 是否带 `Secure` 属性。
     ///
     /// dev 模式下为 `false`（否则 `http://localhost` 根本收不到 Cookie）；
@@ -214,6 +220,12 @@ pub struct BootstrapConfig {
 /// EOL 校验配置。
 #[derive(Debug, Clone)]
 pub struct EolConfig {
+    /// Optional internal Pushgateway origin. Only lifecycle checks are sent here.
+    pub pushgateway_url: Option<String>,
+    /// Optional bearer credential for an HTTPS Pushgateway proxy.
+    pub pushgateway_token: Option<Secret>,
+    /// Stable site key used to replace the previous lifecycle snapshot.
+    pub monitoring_site: String,
     /// 是否允许 safe-mode 下使用未过期的本地缓存（规格书 §6.2 要求启动日志打印其取值）。
     pub allow_stale_cache: bool,
     /// 本地缓存目录。
@@ -272,4 +284,35 @@ pub struct Config {
     pub eol: EolConfig,
     /// 部署形态配置。
     pub ha: HaConfig,
+}
+
+impl AuthConfig {
+    /// Explicit, deployment-managed canonical origin. Local standalone servers
+    /// may still configure the address through the site settings.
+    #[must_use]
+    pub fn site_origin(&self) -> Option<&str> {
+        self.public_base_url_managed
+            .then_some(self.public_base_url.trim_end_matches('/'))
+    }
+}
+
+/// Public links are rooted at the site origin. No paths, credentials, query
+/// strings or fragments can be interpreted as part of the authority.
+pub(crate) fn valid_origin(raw: &str) -> bool {
+    let Ok(uri) = raw.parse::<axum::http::Uri>() else {
+        return false;
+    };
+    let Some(authority) = uri.authority() else {
+        return false;
+    };
+    matches!(uri.scheme_str(), Some("http" | "https"))
+        && uri.path() == "/"
+        && uri.query().is_none()
+        && !raw.contains(['@', '#'])
+        && authority
+            .as_str()
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".-:[]".contains(&b))
+        && !matches!(authority.host(), "" | ".")
+        && (authority.as_str() == authority.host() || authority.port_u16().is_some())
 }

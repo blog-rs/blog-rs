@@ -11,10 +11,13 @@
  */
 
 import {
+  httpOrigin,
   resolveApiBasePath,
   resolveApiOrigin,
+  resolveDeployEnv,
   resolveSiteUrl,
 } from '../config/build-env.mjs';
+import {fetchBuildJson} from '../config/build-fetch.mjs';
 import type {
   Article,
   ArticleSummary,
@@ -87,10 +90,7 @@ export function createApiContentSource(): ContentSource {
     const url = `${base}${path}${buildQuery(query ?? {})}`;
     let response: Response;
     try {
-      response = await fetch(url, {
-        headers: {Accept: 'application/json'},
-        signal: AbortSignal.timeout(30_000),
-      });
+      response = await fetchBuildJson(url);
     } catch (error) {
       throw new Error(
         `[content] 构建期抓取后端失败：${url}\n` +
@@ -101,12 +101,11 @@ export function createApiContentSource(): ContentSource {
     }
 
     if (!response.ok) {
-      const body = await response.text().catch(() => '');
+      await response.body?.cancel();
       throw new Error(
-        `[content] 构建期抓取后端返回 ${response.status}：${url}\n` +
-          `  响应片段：${body.slice(0, 400)}\n` +
+        `[content] 构建期抓取后端返回 ${response.status}：${url}` +
           (response.status === 401 || response.status === 403
-            ? '  提示：这很可能就是设计文档 §3.4 的「匿名读取未定义」阻塞项 —— 后端需要允许匿名读取已发布内容。\n'
+            ? '。请检查公开读取配置和 CI 凭证。'
             : ''),
       );
     }
@@ -115,8 +114,24 @@ export function createApiContentSource(): ContentSource {
     return {data: payload.data, meta: readMeta(payload.meta ?? {})};
   }
 
+  // RSS, sitemap, the empty-site check and outbound pages share one snapshot.
+  const lists = new Map<string, Promise<unknown[]>>();
+  function listEveryPage<T>(
+    path: string,
+    query: Record<string, string | number | boolean | null | undefined>,
+  ): Promise<T[]> {
+    const key = path + buildQuery(query);
+    let pending = lists.get(key);
+    if (!pending) {
+      pending = collect<T>(path, query);
+      lists.set(key, pending);
+      void pending.catch(() => lists.delete(key));
+    }
+    return pending as Promise<T[]>;
+  }
+
   /** 按游标翻完所有页。 */
-  async function listEveryPage<T>(
+  async function collect<T>(
     path: string,
     query: Record<string, string | number | boolean | null | undefined>,
   ): Promise<T[]> {
@@ -127,10 +142,15 @@ export function createApiContentSource(): ContentSource {
         ...query,
         cursor,
       });
-      const batch = Array.isArray(result.data) ? result.data : [];
-      items.push(...batch);
-      if (!result.meta.has_more || !result.meta.next_cursor) {
+      if (!Array.isArray(result.data)) {
+        throw new Error(`[content] ${path} 缺少列表数据`);
+      }
+      items.push(...result.data);
+      if (!result.meta.has_more) {
         return items;
+      }
+      if (!result.meta.next_cursor || result.meta.next_cursor === cursor) {
+        throw new Error(`[content] ${path} 分页游标无效`);
       }
       cursor = result.meta.next_cursor;
     }
@@ -152,10 +172,19 @@ export function createApiContentSource(): ContentSource {
         const value = settings.data[key];
         return typeof value === 'number' ? value : fallback;
       };
+      const baseUrl = httpOrigin(
+        read('site.base_url', resolveSiteUrl()),
+        'site.base_url',
+      );
+      if (resolveDeployEnv() === 'prod' && baseUrl !== resolveSiteUrl()) {
+        throw new Error(
+          '[content] BLOG_SITE_URL 与后端 site.base_url 不一致，请同步后重建。',
+        );
+      }
       return {
         title: read('site.title', 'Blog'),
         description: read('site.description', ''),
-        baseUrl: read('site.base_url', resolveSiteUrl()),
+        baseUrl,
         timezone: read('site.default_timezone', 'UTC'),
         defaultPageSize: readNumber(
           'content.default_page_size',

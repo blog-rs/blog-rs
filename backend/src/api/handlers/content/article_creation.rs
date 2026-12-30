@@ -1,4 +1,5 @@
 use super::{Peer, actor_of, article_data, slugify};
+use crate::api::dto::responses as wire;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
 use crate::api::{idempotency, json};
@@ -38,7 +39,7 @@ pub struct ArticleBody {
     tag = "articles",
     params(("Idempotency-Key" = Option<String>, Header, description = "Key for replay of this request")),
     request_body = ArticleBody,
-    responses((status = 201, description = "Created"), (status = 409, description = "Idempotency key or slug conflict"))
+    responses((status = 201, description = "Created", body = wire::ApiResponse<wire::ArticleDetail>), (status = 409, description = "Idempotency key or slug conflict"))
 )]
 pub async fn create_article(
     State(state): State<AppState>,

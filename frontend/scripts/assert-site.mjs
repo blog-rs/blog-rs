@@ -6,6 +6,7 @@
  * - 刚初始化、确实还没有内容的站点，可显式设置 BLOG_ALLOW_EMPTY_SITE=true 放行。
  */
 
+import {fetchBuildJson} from '../src/lib/config/build-fetch.mjs';
 import {
   allowEmptySite,
   resolveApiBasePath,
@@ -18,10 +19,7 @@ async function countItems(base, path) {
   const url = `${base}${path}`;
   let response;
   try {
-    response = await fetch(url, {
-      headers: {Accept: 'application/json'},
-      signal: AbortSignal.timeout(30_000),
-    });
+    response = await fetchBuildJson(url);
   } catch (error) {
     throw new Error(
       `抓取后端失败：${url}\n  原因：${error instanceof Error ? error.message : String(error)}`,

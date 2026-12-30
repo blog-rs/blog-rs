@@ -1,5 +1,6 @@
 use super::authorization::AccessChange;
 use super::{authorization, updated_user};
+use crate::api::dto::responses as wire;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
 use axum::Json;
@@ -11,7 +12,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 /// Optional reason and expiry for an account ban.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct BanBody {
     reason: Option<String>,
     until: Option<Timestamp>,
@@ -23,7 +24,8 @@ pub struct BanBody {
     path = "/api/v1/users/{id}/ban",
     tag = "users",
     params(("id" = Uuid, Path, description = "User id")),
-    responses((status = 200, description = "Banned"))
+    request_body = BanBody,
+    responses((status = 200, description = "Banned", body = wire::ApiResponse<wire::ManagedUser>))
 )]
 pub async fn set_ban(
     State(state): State<AppState>,
@@ -76,7 +78,7 @@ pub async fn set_ban(
     path = "/api/v1/users/{id}/ban",
     tag = "users",
     params(("id" = Uuid, Path, description = "User id")),
-    responses((status = 200, description = "Unbanned"))
+    responses((status = 200, description = "Unbanned", body = wire::ApiResponse<wire::ManagedUser>))
 )]
 pub async fn unban_user(
     State(state): State<AppState>,

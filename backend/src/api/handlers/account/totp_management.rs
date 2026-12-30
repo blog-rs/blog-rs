@@ -1,4 +1,5 @@
 use super::{invalid_code, recovery_codes, totp_code_matches};
+use crate::api::dto::responses as wire;
 use crate::api::handlers::setup::map_auth_error;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
@@ -35,7 +36,7 @@ pub struct DisableBody {
     summary = "Disable two-factor authentication",
     description = "Requires the current password and a current TOTP or recovery code. Accounts whose admin flag is subject to the configured two-factor policy cannot disable it.",
     request_body = DisableBody,
-    responses((status = 200, description = "Disabled"))
+    responses((status = 200, description = "Disabled", body = wire::ApiResponse<wire::FactorResult>))
 )]
 pub async fn disable_totp(
     State(state): State<AppState>,
@@ -66,7 +67,7 @@ async fn try_disable_totp(
         Ok(None) => return Ok(json::ok(json!({ "enabled": false })).into_response()),
         Err(error) => return Err(handlers::internal(error)),
     };
-    let secret_ok = totp_code_matches(&state, &factor, &body.code);
+    let secret_ok = totp_code_matches(&state, user.user.id, &factor, &body.code).await?;
     let mut tx = state.db().begin().await.map_err(handlers::internal)?;
     if !secret_ok {
         consume_recovery(&mut tx, user.user.id, &body.code).await?;
@@ -106,7 +107,7 @@ pub struct PasswordRegen {
     summary = "Regenerate recovery codes",
     description = "Requires the current password and a current TOTP or recovery code. All previous recovery codes are invalidated.",
     request_body = PasswordRegen,
-    responses((status = 200, description = "Regenerated"))
+    responses((status = 200, description = "Regenerated", body = wire::ApiResponse<wire::RecoveryCodes>))
 )]
 pub async fn regenerate_codes(
     State(state): State<AppState>,
@@ -136,7 +137,7 @@ async fn try_regenerate_codes(
         }
         Err(error) => return Err(handlers::internal(error)),
     };
-    let secret_ok = totp_code_matches(&state, &factor, &body.code);
+    let secret_ok = totp_code_matches(&state, user.user.id, &factor, &body.code).await?;
     let (codes, hashes) = recovery_codes();
     let mut tx = state.db().begin().await.map_err(handlers::internal)?;
     if !secret_ok {

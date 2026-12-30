@@ -19,7 +19,6 @@ fn is_private_or_authenticated(request: &Request) -> bool {
         || path.starts_with("/api/v1/users/me/")
         || path.starts_with("/api/v1/alerts")
         || path.starts_with("/api/v1/audit-logs")
-        || path == "/metrics"
     {
         return true;
     }
@@ -28,8 +27,8 @@ fn is_private_or_authenticated(request: &Request) -> bool {
         .get(header::COOKIE)
         .and_then(|value| value.to_str().ok())
         .is_some_and(|raw| {
-            cookies::get_cookie(raw, cookies::CookieKind::AccessToken.name()).is_some()
-                || cookies::get_cookie(raw, cookies::CookieKind::RefreshToken.name()).is_some()
+            cookies::has_any(raw, cookies::CookieKind::AccessToken)
+                || cookies::has_any(raw, cookies::CookieKind::RefreshToken)
         })
 }
 

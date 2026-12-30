@@ -26,7 +26,7 @@ import {
   viewHome,
   viewSearch,
 } from './public-lists';
-import {runWhenIdle, viewArticle, viewPage} from './public-reading';
+import {runWhenIdle} from './idle';
 
 /** 站内路径（去掉 /en 前缀）。 */
 function stripLocale(pathname: string): string {
@@ -79,42 +79,76 @@ function scheduleNavIconFonts(): void {
   }, 2000);
 }
 
-function routeSearch(): Promise<void> {
+function routeSearch(signal: AbortSignal): Promise<void> {
   const params = new URLSearchParams(window.location.search);
-  return viewSearch(params.get('q') ?? '');
+  return viewSearch(params.get('q') ?? '', signal);
 }
 
-async function renderRoute([section, slug]: string[]): Promise<void> {
+function validRoute([section, slug, extra]: string[]): boolean {
+  return (
+    !extra &&
+    (!slug || ['articles', 'categories', 'pages'].includes(section ?? ''))
+  );
+}
+
+async function renderRoute(
+  [section, slug]: string[],
+  signal: AbortSignal,
+): Promise<void> {
   switch (section) {
     case undefined:
-      return viewHome();
+      return viewHome(signal);
     case 'articles':
-      return slug ? viewArticle(decodeURIComponent(slug)) : viewArticleList();
+      return slug
+        ? (await import('./public-reading')).viewArticle(
+            decodeURIComponent(slug),
+            signal,
+          )
+        : viewArticleList(signal);
     case 'categories':
-      return slug ? viewCategory(decodeURIComponent(slug)) : viewCategories();
+      return slug
+        ? viewCategory(decodeURIComponent(slug), signal)
+        : viewCategories(signal);
     case 'pages':
-      return slug ? viewPage(decodeURIComponent(slug)) : viewNotFound();
+      return slug
+        ? (await import('./public-reading')).viewPage(
+            decodeURIComponent(slug),
+            signal,
+          )
+        : viewNotFound();
     case 'archive':
-      return viewArchive();
+      return viewArchive(signal);
     case 'search':
-      return routeSearch();
+      return routeSearch(signal);
     default:
       return viewNotFound();
   }
 }
 
+let active: AbortController | undefined;
+
 async function route(): Promise<void> {
+  active?.abort();
+  active = new AbortController();
+  const {signal} = active;
   const path = stripLocale(window.location.pathname);
   const segments = path.split('/').filter(Boolean);
   setBusy(true);
   updateCanonical(path);
   try {
-    await renderRoute(segments);
+    if (!validRoute(segments)) {
+      return viewNotFound();
+    }
+    await renderRoute(segments, signal);
   } catch (error) {
-    container().innerHTML = failure(error);
+    if (!signal.aborted) {
+      container().innerHTML = failure(error);
+    }
   } finally {
-    setBusy(false);
-    syncNav(path);
+    if (!signal.aborted) {
+      setBusy(false);
+      syncNav(path);
+    }
   }
 }
 
@@ -182,6 +216,25 @@ document.addEventListener('click', event => {
 });
 
 window.addEventListener('popstate', () => void route());
+document.addEventListener('submit', event => {
+  const form = event.target;
+  if (
+    !(form instanceof HTMLFormElement) ||
+    !form.matches('[data-search-form]')
+  ) {
+    return;
+  }
+  event.preventDefault();
+  const value = String(new FormData(form).get('q') ?? '').trim();
+  const url = new URL(form.action || location.href);
+  if (value) {
+    url.searchParams.set('q', value);
+  } else {
+    url.searchParams.delete('q');
+  }
+  history.pushState({}, '', url);
+  void route();
+});
 document.addEventListener('click', event => {
   if ((event.target as HTMLElement | null)?.closest('[data-retry]')) {
     void route();

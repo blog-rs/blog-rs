@@ -43,11 +43,11 @@ pub async fn list(
                 r"
                 SELECT id, slug::text AS slug, title, summary, NULL::text AS content_md, reading_minutes, locale, category_id, author_id,
                        status::text AS status, published_at, publish_at, view_count, allow_comment,
-                       require_comment_approval, created_at, updated_at
-                FROM articles
+                       require_comment_approval, created_at, updated_at, read_at
+                FROM article_reads
                 WHERE deleted_at IS NULL
                   AND ( ($1::uuid IS NOT NULL AND author_id <> $1::uuid)
-                        OR (status = 'published' AND published_at <= now())
+                        OR is_public
                         OR ($2::uuid IS NOT NULL AND author_id = $2::uuid) )
                   AND ($3::text IS NULL OR status::text = $3::text)
                   AND ($4::uuid IS NULL OR author_id = $4::uuid)
@@ -78,11 +78,11 @@ pub async fn list(
                 r"
                 SELECT id, slug::text AS slug, title, summary, NULL::text AS content_md, reading_minutes, locale, category_id, author_id,
                        status::text AS status, published_at, publish_at, view_count, allow_comment,
-                       require_comment_approval, created_at, updated_at
-                FROM articles
+                       require_comment_approval, created_at, updated_at, read_at
+                FROM article_reads
                 WHERE deleted_at IS NULL
                   AND ( ($1::uuid IS NOT NULL AND author_id <> $1::uuid)
-                        OR (status = 'published' AND published_at <= now())
+                        OR is_public
                         OR ($2::uuid IS NOT NULL AND author_id = $2::uuid) )
                   AND ($3::text IS NULL OR status::text = $3::text)
                   AND ($4::uuid IS NULL OR author_id = $4::uuid)
@@ -112,11 +112,11 @@ pub async fn list(
                 r"
                 SELECT id, slug::text AS slug, title, summary, NULL::text AS content_md, reading_minutes, locale, category_id, author_id,
                        status::text AS status, published_at, publish_at, view_count, allow_comment,
-                       require_comment_approval, created_at, updated_at
-                FROM articles
+                       require_comment_approval, created_at, updated_at, read_at
+                FROM article_reads
                 WHERE deleted_at IS NULL
                   AND ( ($1::uuid IS NOT NULL AND author_id <> $1::uuid)
-                        OR (status = 'published' AND published_at <= now())
+                        OR is_public
                         OR ($2::uuid IS NOT NULL AND author_id = $2::uuid) )
                   AND ($3::text IS NULL OR status::text = $3::text)
                   AND ($4::uuid IS NULL OR author_id = $4::uuid)
@@ -146,11 +146,11 @@ pub async fn list(
                 r"
                 SELECT id, slug::text AS slug, title, summary, NULL::text AS content_md, reading_minutes, locale, category_id, author_id,
                        status::text AS status, published_at, publish_at, view_count, allow_comment,
-                       require_comment_approval, created_at, updated_at
-                FROM articles
+                       require_comment_approval, created_at, updated_at, read_at
+                FROM article_reads
                 WHERE deleted_at IS NULL
                   AND ( ($1::uuid IS NOT NULL AND author_id <> $1::uuid)
-                        OR (status = 'published' AND published_at <= now())
+                        OR is_public
                         OR ($2::uuid IS NOT NULL AND author_id = $2::uuid) )
                   AND ($3::text IS NULL OR status::text = $3::text)
                   AND ($4::uuid IS NULL OR author_id = $4::uuid)

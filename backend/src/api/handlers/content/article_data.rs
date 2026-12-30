@@ -31,9 +31,9 @@ pub(super) fn map_article(error: ArticleError) -> AppError {
     match error {
         ArticleError::NotFound => AppError::NotFound,
         ArticleError::Forbidden => AppError::NotFound,
-        ArticleError::InvalidArchive | ArticleError::ApprovalRequired => {
-            AppError::Conflict(error.to_string())
-        }
+        ArticleError::InvalidArchive
+        | ArticleError::InvalidReview
+        | ArticleError::ApprovalRequired => AppError::Conflict(error.to_string()),
         ArticleError::SlugTaken => AppError::Conflict("slug is already taken".to_owned()),
         ArticleError::Validation { field, message } => AppError::Validation(vec![FieldError {
             field: field.to_owned(),

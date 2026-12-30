@@ -34,7 +34,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Acknowledge an alert */
+        /** Acknowledge a non-EOL alert */
         patch: operations["ack_alert"];
         trace?: never;
     };
@@ -291,7 +291,7 @@ export interface paths {
         put?: never;
         /**
          * Create a session (log in)
-         * @description Verifies credentials and establishes a session. On success three cookies are set: `access_token` and `refresh_token` (HttpOnly) plus `csrf_token` (readable by the frontend). A failed login always returns the same response whether or not the account exists, so accounts cannot be enumerated. Forced two-factor enrollment is decided by the configured policy and the account's admin flag, not by its group label.
+         * @description Verifies credentials and establishes a session. On success three cookies are set: `access_token` and `refresh_token` (HttpOnly) plus `csrf_token` (readable by the frontend); when cookies are `Secure` (everything outside dev mode) the names carry the `__Host-` / `__Secure-` prefixes, see API.md section 1.4. A failed login always returns the same response whether or not the account exists, so accounts cannot be enumerated. Forced two-factor enrollment is decided by the configured policy and the account's admin flag, not by its group label.
          */
         post: operations["login"];
         /**
@@ -542,7 +542,7 @@ export interface paths {
         };
         /**
          * Current user
-         * @description Returns the authenticated user together with the resolved permission list and the session count.
+         * @description Returns the authenticated user together with the `group` label, the `is_admin` flag and the content permission matrix (`permissions`).
          */
         get: operations["me"];
         put?: never;
@@ -716,26 +716,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/metrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Prometheus metrics
-         * @description Prometheus text exposition format. When a metrics token is configured, the `X-Metrics-Token` header is required.
-         */
-        get: operations["metrics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/readyz": {
         parameters: {
             query?: never;
@@ -814,9 +794,254 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Acknowledgment: {
+            acknowledged: boolean;
+            /** Format: int64 */
+            id: number;
+        };
+        /** @description Requested administrator status for a user. */
+        AdminBody: {
+            is_admin: boolean;
+        };
+        AdminResult: {
+            /** Format: uuid */
+            id: string;
+            is_admin: boolean;
+        };
+        AlertData: {
+            /** Format: date-time */
+            acknowledged_at: string | null;
+            acknowledged_at_local?: string | null;
+            /** Format: uuid */
+            acknowledged_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            created_at_local?: string | null;
+            details: unknown;
+            /** Format: int64 */
+            id: number;
+            kind: string;
+            message: string;
+            severity: string;
+            subject: string;
+            timezone?: string | null;
+        };
         AlertPatchBody: {
             /** @description Set to `true` to acknowledge the alert. */
             acknowledged?: boolean;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_Acknowledgment: {
+            data: {
+                acknowledged: boolean;
+                /** Format: int64 */
+                id: number;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_AdminResult: {
+            data: {
+                /** Format: uuid */
+                id: string;
+                is_admin: boolean;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_ArticleDetail: {
+            data: components["schemas"]["ArticleSummary"] & {
+                /** @description Included on GET for the current viewer. */
+                can_edit?: boolean;
+                content_md: string;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_ArticleTransition: {
+            data: {
+                /**
+                 * Format: date-time
+                 * @description Set on a successful scheduling request.
+                 */
+                publish_at?: string | null;
+                publish_at_local?: string | null;
+                status: components["schemas"]["ArticleState"];
+                timezone?: string | null;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_BookmarkResult: {
+            data: {
+                /** Format: uuid */
+                article_id: string;
+                bookmarked: boolean;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_CategoryData: {
+            data: {
+                /** Format: int64 */
+                article_count: number;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                description: string;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** Format: uuid */
+                parent_id: string | null;
+                slug: string;
+                timezone?: string | null;
+                /** Format: date-time */
+                updated_at: string;
+                updated_at_local?: string | null;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_CommentData: {
+            data: {
+                /** Format: uuid */
+                article_id: string;
+                author: components["schemas"]["AuthorRef"] | null;
+                content_md: string;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                /** Format: int32 */
+                depth: number;
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                parent_id: string | null;
+                status: components["schemas"]["CommentState"];
+                timezone?: string | null;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_CommentTransition: {
+            data: {
+                /** Format: uuid */
+                id: string;
+                status: components["schemas"]["CommentState"];
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_Deleted: {
+            data: {
+                deleted: boolean;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_FactorResult: {
+            data: {
+                enabled: boolean;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_GroupResult: {
+            data: {
+                group: string;
+                /** Format: uuid */
+                id: string;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
         };
         /**
          * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
@@ -833,7 +1058,26 @@ export interface components {
                 status: string;
             };
             /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
-            meta: unknown;
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_LikeResult: {
+            data: {
+                /** Format: uuid */
+                article_id: string;
+                /** Format: int64 */
+                like_count: number;
+                liked: boolean;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
         };
         /**
          * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
@@ -862,7 +1106,7 @@ export interface components {
                 user?: components["schemas"]["UserData"] | null;
             };
             /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
-            meta: unknown;
+            meta: Record<string, never>;
         };
         /**
          * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
@@ -879,7 +1123,137 @@ export interface components {
                 revoked_sessions: number;
             };
             /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
-            meta: unknown;
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_ManagedUser: {
+            data: {
+                avatar_url: string | null;
+                ban: components["schemas"]["BanInfo"] | null;
+                bio: string;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                display_name: string;
+                email: string;
+                /** Format: date-time */
+                email_verified_at: string | null;
+                email_verified_at_local?: string | null;
+                group: string;
+                /** Format: uuid */
+                id: string;
+                is_admin: boolean;
+                /** Format: date-time */
+                last_login_at: string | null;
+                last_login_at_local?: string | null;
+                permissions: components["schemas"]["PermissionMatrix"] | null;
+                render_timezone?: string | null;
+                status: string;
+                timezone: string;
+                username: string;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_MediaData: {
+            data: {
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                /** Format: int32 */
+                height: number;
+                /** Format: uuid */
+                id: string;
+                mime: string;
+                /** Format: int64 */
+                size_bytes: number;
+                timezone?: string | null;
+                /** Format: uuid */
+                uploaded_by: string;
+                url: string;
+                /** Format: int32 */
+                width: number;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_PageData: {
+            data: {
+                author: components["schemas"]["AuthorRef"] | null;
+                content_md: string;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                published_at: string | null;
+                published_at_local?: string | null;
+                slug: string;
+                status: components["schemas"]["PageState"];
+                timezone?: string | null;
+                title: string;
+                /** Format: date-time */
+                updated_at: string;
+                updated_at_local?: string | null;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_PasswordChanged: {
+            data: {
+                changed: boolean;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_PermissionsResult: {
+            data: {
+                /** Format: uuid */
+                id: string;
+                permissions: components["schemas"]["PermissionMatrix"];
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
         };
         /**
          * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
@@ -903,7 +1277,86 @@ export interface components {
                 uptime_secs: number;
             };
             /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
-            meta: unknown;
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_RecoveryCodes: {
+            data: {
+                enabled: boolean;
+                recovery_codes: string[];
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_Registered: {
+            data: {
+                email_verification_required: boolean;
+                group: string;
+                /** Format: uuid */
+                user_id: string;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_Sent: {
+            data: {
+                sent: boolean;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_SettingsData: {
+            /** @description Public settings. Administrator-only keys may also be returned. */
+            data: {
+                "comment.moderation_enabled": boolean;
+                /** Format: int64 */
+                "content.default_page_size": number;
+                /** Format: int64 */
+                "content.max_page_size": number;
+                "content.post_requires_approval": boolean;
+                "csp.extra_directives": unknown;
+                "registration.default_group": string;
+                "registration.enabled": boolean;
+                "registration.require_email_verification": boolean;
+                "security.site_url_managed"?: boolean | null;
+                "site.base_url": string;
+                "site.default_timezone": string;
+                "site.description": string;
+                "site.title": string;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
         };
         /**
          * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
@@ -927,7 +1380,7 @@ export interface components {
                 username: string;
             };
             /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
-            meta: unknown;
+            meta: Record<string, never>;
         };
         /**
          * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
@@ -946,7 +1399,25 @@ export interface components {
                 setup_completed: boolean;
             };
             /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
-            meta: unknown;
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_TotpEnrollment: {
+            data: {
+                account: string;
+                issuer: string;
+                otpauth_uri: string;
+                secret: string;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
         };
         /**
          * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
@@ -996,7 +1467,7 @@ export interface components {
                  *     **but hiding a control is not authorisation** — the server re-checks everything.
                  */
                 permissions: components["schemas"]["PermissionMatrix"];
-                /** @description Account status: `active` or `disabled`. */
+                /** @description Account status: `active` or `banned`. */
                 status: string;
                 /** @description IANA time zone name. */
                 timezone: string;
@@ -1005,7 +1476,38 @@ export interface components {
                 username: string;
             };
             /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
-            meta: unknown;
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_Verified: {
+            data: {
+                verified: boolean;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
+        };
+        /**
+         * @description 统一的成功响应包装：`{ "data": ..., "meta": {...} }`。
+         *
+         *     同时派生 [`utoipa::ToSchema`]，因此 `openapi.json` 里的响应形状与运行时序列化结构
+         *     来自同一处定义（泛型 schema 名为 `ApiResponse_<T>`）。
+         *
+         *     字段文档注释会进入 OpenAPI `description`，属于对外输出，因此用英文。
+         */
+        ApiResponse_ViewCount: {
+            data: {
+                /** Format: int64 */
+                view_count: number;
+            };
+            /** @description Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check. */
+            meta: Record<string, never>;
         };
         ArticleBody: {
             allow_comment?: boolean | null;
@@ -1018,6 +1520,11 @@ export interface components {
             summary?: string | null;
             title: string;
         };
+        ArticleDetail: components["schemas"]["ArticleSummary"] & {
+            /** @description Included on GET for the current viewer. */
+            can_edit?: boolean;
+            content_md: string;
+        };
         ArticlePatch: {
             allow_comment?: boolean | null;
             /** Format: uuid */
@@ -1029,7 +1536,14 @@ export interface components {
             summary?: string | null;
             title?: string | null;
         };
+        /** @enum {string} */
+        ArticleState: "draft" | "pending" | "scheduled" | "published" | "archived";
         ArticleStatusBody: {
+            /**
+             * @description For review actions, only act if this is still the current state.
+             *     A stale review receives 409 without a successful audit event.
+             */
+            expected_status?: string | null;
             /**
              * Format: date-time
              * @description Required when `status` is `scheduled` (RFC 3339 with explicit offset).
@@ -1038,14 +1552,180 @@ export interface components {
             /** @description Target lifecycle state: `published`, `archived`, `scheduled`, `approved`, or `rejected`. */
             status: string;
         };
+        /** @description List items contain no Markdown or per-caller edit capability. */
+        ArticleSummary: {
+            allow_comment: boolean;
+            author: components["schemas"]["AuthorRef"] | null;
+            category: components["schemas"]["CategoryRef"] | null;
+            /** Format: date-time */
+            created_at: string;
+            created_at_local?: string | null;
+            /** Format: uuid */
+            id: string;
+            locale: components["schemas"]["ContentLanguage"];
+            /** Format: date-time */
+            publish_at: string | null;
+            publish_at_local?: string | null;
+            /** Format: date-time */
+            published_at: string | null;
+            published_at_local?: string | null;
+            /** Format: int32 */
+            reading_minutes: number;
+            require_comment_approval: components["schemas"]["CommentApproval"];
+            slug: string;
+            status: components["schemas"]["ArticleState"];
+            summary: string | null;
+            timezone?: string | null;
+            title: string;
+            /** Format: date-time */
+            updated_at: string;
+            updated_at_local?: string | null;
+            /** Format: int64 */
+            view_count: number;
+        };
+        ArticleTransition: {
+            /**
+             * Format: date-time
+             * @description Set on a successful scheduling request.
+             */
+            publish_at?: string | null;
+            publish_at_local?: string | null;
+            status: components["schemas"]["ArticleState"];
+            timezone?: string | null;
+        };
+        AuditRecord: {
+            action: string;
+            /** Format: uuid */
+            actor_id: string | null;
+            after: unknown;
+            before: unknown;
+            /** Format: date-time */
+            created_at: string;
+            created_at_local?: string | null;
+            /** Format: int64 */
+            id: number;
+            ip: string | null;
+            request_id: string | null;
+            target_id: string | null;
+            target_type: string;
+            timezone?: string | null;
+        };
+        AuthorRef: {
+            avatar_url?: string | null;
+            display_name: string;
+            /** Format: uuid */
+            id: string;
+            username: string;
+        };
+        /** @description Optional reason and expiry for an account ban. */
+        BanBody: {
+            reason?: string | null;
+            /** Format: date-time */
+            until?: string | null;
+        };
+        BanInfo: {
+            /** Format: date-time */
+            banned_at: string;
+            /** Format: date-time */
+            banned_until: string | null;
+            /** Format: uuid */
+            id: string;
+            reason: string | null;
+        };
+        BookmarkIds: {
+            data: string[];
+            meta: components["schemas"]["PageMeta"];
+        };
+        BookmarkResult: {
+            /** Format: uuid */
+            article_id: string;
+            bookmarked: boolean;
+        };
+        /** @description Category details and optional parent category. */
+        CategoryBody: {
+            description?: string | null;
+            name: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            slug?: string | null;
+        };
+        CategoryData: {
+            /** Format: int64 */
+            article_count: number;
+            /** Format: date-time */
+            created_at: string;
+            created_at_local?: string | null;
+            description: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            slug: string;
+            timezone?: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            updated_at_local?: string | null;
+        };
+        CategoryRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+        };
+        /** @description Proof of a second factor for a pending sign-in. */
+        ChallengeBody: {
+            /** @description The code. */
+            code: string;
+            /** @description `totp`, `email` or `recovery_code`. */
+            method: string;
+            /** @description Ignored. Trusted devices are not stored. */
+            trust_device?: boolean;
+        };
+        /** @description One-time code that confirms enrollment of a pending TOTP secret. */
+        CodeBody: {
+            /** @description One-time code. */
+            code: string;
+        };
+        /** @enum {string} */
+        CommentApproval: "inherit" | "required" | "not_required";
         CommentBody: {
             content_md: string;
             /** Format: uuid */
             parent_id?: string | null;
         };
+        CommentData: {
+            /** Format: uuid */
+            article_id: string;
+            author: components["schemas"]["AuthorRef"] | null;
+            content_md: string;
+            /** Format: date-time */
+            created_at: string;
+            created_at_local?: string | null;
+            /** Format: int32 */
+            depth: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            status: components["schemas"]["CommentState"];
+            timezone?: string | null;
+        };
         CommentModerationBody: {
             /** @description Target moderation state: `visible` (approved) or `rejected`. */
             status: string;
+        };
+        /** @enum {string} */
+        CommentState: "pending" | "visible" | "rejected";
+        CommentTransition: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["CommentState"];
+        };
+        /** @enum {string} */
+        ContentLanguage: "zh-CN" | "en";
+        Deleted: {
+            deleted: boolean;
         };
         /** @description Per-dependency status reported by `/readyz`. */
         Dependencies: {
@@ -1065,6 +1745,9 @@ export interface components {
             /** @description Current password. */
             password: string;
         };
+        FactorResult: {
+            enabled: boolean;
+        };
         /** @description 字段级校验错误。 */
         FieldError: {
             /** @description 出错的字段（JSON Pointer 或字段名）。 */
@@ -1072,10 +1755,28 @@ export interface components {
             /** @description 人类可读的原因。 */
             message: string;
         };
+        /** @description Requested membership group for a user. */
+        GroupBody: {
+            group: string;
+        };
+        GroupResult: {
+            group: string;
+            /** Format: uuid */
+            id: string;
+        };
         /** @description `data` payload of `GET /healthz`. */
         HealthData: {
             /** @description Always `ok`. */
             status: string;
+        };
+        /** Format: binary */
+        ImageBytes: string;
+        LikeResult: {
+            /** Format: uuid */
+            article_id: string;
+            /** Format: int64 */
+            like_count: number;
+            liked: boolean;
         };
         /** @description 登录成功后的 `data`。 */
         LoginData: {
@@ -1111,9 +1812,276 @@ export interface components {
             /** @description Number of sessions that were revoked. */
             revoked_sessions: number;
         };
+        ManagedUser: {
+            avatar_url: string | null;
+            ban: components["schemas"]["BanInfo"] | null;
+            bio: string;
+            /** Format: date-time */
+            created_at: string;
+            created_at_local?: string | null;
+            display_name: string;
+            email: string;
+            /** Format: date-time */
+            email_verified_at: string | null;
+            email_verified_at_local?: string | null;
+            group: string;
+            /** Format: uuid */
+            id: string;
+            is_admin: boolean;
+            /** Format: date-time */
+            last_login_at: string | null;
+            last_login_at_local?: string | null;
+            permissions: components["schemas"]["PermissionMatrix"] | null;
+            render_timezone?: string | null;
+            status: string;
+            timezone: string;
+            username: string;
+        };
+        MediaData: {
+            /** Format: date-time */
+            created_at: string;
+            created_at_local?: string | null;
+            /** Format: int32 */
+            height: number;
+            /** Format: uuid */
+            id: string;
+            mime: string;
+            /** Format: int64 */
+            size_bytes: number;
+            timezone?: string | null;
+            /** Format: uuid */
+            uploaded_by: string;
+            url: string;
+            /** Format: int32 */
+            width: number;
+        };
+        /** @description Page content and optional publishing settings. */
+        PageBody: {
+            content_md: string;
+            slug?: string | null;
+            status?: string | null;
+            title: string;
+        };
+        PageData: {
+            author: components["schemas"]["AuthorRef"] | null;
+            content_md: string;
+            /** Format: date-time */
+            created_at: string;
+            created_at_local?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            published_at: string | null;
+            published_at_local?: string | null;
+            slug: string;
+            status: components["schemas"]["PageState"];
+            timezone?: string | null;
+            title: string;
+            /** Format: date-time */
+            updated_at: string;
+            updated_at_local?: string | null;
+        };
+        PageMeta: {
+            has_more: boolean;
+            /** @description Opaque cursor, explicitly null on the last page. */
+            next_cursor: string | null;
+            /** Format: int64 */
+            page_size: number;
+        };
+        /** @enum {string} */
+        PageState: "draft" | "published";
+        Paged_AlertData: {
+            data: {
+                /** Format: date-time */
+                acknowledged_at: string | null;
+                acknowledged_at_local?: string | null;
+                /** Format: uuid */
+                acknowledged_by: string | null;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                details: unknown;
+                /** Format: int64 */
+                id: number;
+                kind: string;
+                message: string;
+                severity: string;
+                subject: string;
+                timezone?: string | null;
+            }[];
+            meta: components["schemas"]["PageMeta"];
+        };
+        Paged_ArticleSummary: {
+            data: {
+                allow_comment: boolean;
+                author: components["schemas"]["AuthorRef"] | null;
+                category: components["schemas"]["CategoryRef"] | null;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                /** Format: uuid */
+                id: string;
+                locale: components["schemas"]["ContentLanguage"];
+                /** Format: date-time */
+                publish_at: string | null;
+                publish_at_local?: string | null;
+                /** Format: date-time */
+                published_at: string | null;
+                published_at_local?: string | null;
+                /** Format: int32 */
+                reading_minutes: number;
+                require_comment_approval: components["schemas"]["CommentApproval"];
+                slug: string;
+                status: components["schemas"]["ArticleState"];
+                summary: string | null;
+                timezone?: string | null;
+                title: string;
+                /** Format: date-time */
+                updated_at: string;
+                updated_at_local?: string | null;
+                /** Format: int64 */
+                view_count: number;
+            }[];
+            meta: components["schemas"]["PageMeta"];
+        };
+        Paged_AuditRecord: {
+            data: {
+                action: string;
+                /** Format: uuid */
+                actor_id: string | null;
+                after: unknown;
+                before: unknown;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                /** Format: int64 */
+                id: number;
+                ip: string | null;
+                request_id: string | null;
+                target_id: string | null;
+                target_type: string;
+                timezone?: string | null;
+            }[];
+            meta: components["schemas"]["PageMeta"];
+        };
+        Paged_CategoryData: {
+            data: {
+                /** Format: int64 */
+                article_count: number;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                description: string;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** Format: uuid */
+                parent_id: string | null;
+                slug: string;
+                timezone?: string | null;
+                /** Format: date-time */
+                updated_at: string;
+                updated_at_local?: string | null;
+            }[];
+            meta: components["schemas"]["PageMeta"];
+        };
+        Paged_CommentData: {
+            data: {
+                /** Format: uuid */
+                article_id: string;
+                author: components["schemas"]["AuthorRef"] | null;
+                content_md: string;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                /** Format: int32 */
+                depth: number;
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                parent_id: string | null;
+                status: components["schemas"]["CommentState"];
+                timezone?: string | null;
+            }[];
+            meta: components["schemas"]["PageMeta"];
+        };
+        Paged_ManagedUser: {
+            data: {
+                avatar_url: string | null;
+                ban: components["schemas"]["BanInfo"] | null;
+                bio: string;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                display_name: string;
+                email: string;
+                /** Format: date-time */
+                email_verified_at: string | null;
+                email_verified_at_local?: string | null;
+                group: string;
+                /** Format: uuid */
+                id: string;
+                is_admin: boolean;
+                /** Format: date-time */
+                last_login_at: string | null;
+                last_login_at_local?: string | null;
+                permissions: components["schemas"]["PermissionMatrix"] | null;
+                render_timezone?: string | null;
+                status: string;
+                timezone: string;
+                username: string;
+            }[];
+            meta: components["schemas"]["PageMeta"];
+        };
+        Paged_MediaData: {
+            data: {
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                /** Format: int32 */
+                height: number;
+                /** Format: uuid */
+                id: string;
+                mime: string;
+                /** Format: int64 */
+                size_bytes: number;
+                timezone?: string | null;
+                /** Format: uuid */
+                uploaded_by: string;
+                url: string;
+                /** Format: int32 */
+                width: number;
+            }[];
+            meta: components["schemas"]["PageMeta"];
+        };
+        Paged_PageData: {
+            data: {
+                author: components["schemas"]["AuthorRef"] | null;
+                content_md: string;
+                /** Format: date-time */
+                created_at: string;
+                created_at_local?: string | null;
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                published_at: string | null;
+                published_at_local?: string | null;
+                slug: string;
+                status: components["schemas"]["PageState"];
+                timezone?: string | null;
+                title: string;
+                /** Format: date-time */
+                updated_at: string;
+                updated_at_local?: string | null;
+            }[];
+            meta: components["schemas"]["PageMeta"];
+        };
         PasswordBody: {
             current_password: string;
             new_password: string;
+        };
+        PasswordChanged: {
+            changed: boolean;
         };
         PasswordRegen: {
             /** @description Current TOTP or recovery code. */
@@ -1127,6 +2095,15 @@ export interface components {
             comment: components["schemas"]["ScopedMask"];
             /** @description Article permissions. */
             post: components["schemas"]["ScopedMask"];
+        };
+        /** @description Replacement set of content permissions for a user. */
+        PermissionsBody: {
+            permissions: components["schemas"]["PermissionMatrix"];
+        };
+        PermissionsResult: {
+            /** Format: uuid */
+            id: string;
+            permissions: components["schemas"]["PermissionMatrix"];
         };
         /** @description RFC 9457 响应体。 */
         ProblemDetails: {
@@ -1150,6 +2127,14 @@ export interface components {
             /** @description 问题类型的稳定标识 URI。 */
             type: string;
         };
+        /** @description Editable account profile fields. */
+        ProfileBody: {
+            avatar_url?: string | null;
+            bio?: string | null;
+            display_name?: string | null;
+            status?: string | null;
+            timezone?: string | null;
+        };
         /** @description `data` payload of `GET /readyz`. */
         ReadinessData: {
             /** @description Per-dependency status. */
@@ -1162,12 +2147,52 @@ export interface components {
              */
             uptime_secs: number;
         };
+        RecoveryCodes: {
+            enabled: boolean;
+            recovery_codes: string[];
+        };
+        /** @description Credentials for a new local account. */
+        RegisterRequest: {
+            /** @description Email address. */
+            email: string;
+            /** @description Password, at least 12 characters. */
+            password: string;
+            /** @description Username. */
+            username: string;
+        };
+        Registered: {
+            email_verification_required: boolean;
+            group: string;
+            /** Format: uuid */
+            user_id: string;
+        };
         /** @description `own` / `other` 两个范围的十六进制掩码。 */
         ScopedMask: {
             /** @description Mask for other people's resources, one hex digit. */
             other: string;
             /** @description Mask for resources created by the user, one hex digit. */
             own: string;
+        };
+        Sent: {
+            sent: boolean;
+        };
+        /** @description Public settings. Administrator-only keys may also be returned. */
+        SettingsData: {
+            "comment.moderation_enabled": boolean;
+            /** Format: int64 */
+            "content.default_page_size": number;
+            /** Format: int64 */
+            "content.max_page_size": number;
+            "content.post_requires_approval": boolean;
+            "csp.extra_directives": unknown;
+            "registration.default_group": string;
+            "registration.enabled": boolean;
+            "registration.require_email_verification": boolean;
+            "security.site_url_managed"?: boolean | null;
+            "site.base_url": string;
+            "site.default_timezone": string;
+            "site.description": string;
+            "site.title": string;
         };
         /** @description `POST /setup` 请求体。 */
         SetupRequest: {
@@ -1199,12 +2224,22 @@ export interface components {
             /** @description Whether the one-time bootstrap has already been completed. */
             setup_completed: boolean;
         };
+        TotpEnrollment: {
+            account: string;
+            issuer: string;
+            otpauth_uri: string;
+            secret: string;
+        };
         /** @description 两步验证开关。 */
         TwoFactorState: {
             /** @description 邮箱验证码已启用。 */
             email_enabled: boolean;
             /** @description TOTP 已确认。 */
             totp_enabled: boolean;
+        };
+        UploadForm: {
+            /** Format: binary */
+            file: string;
         };
         /** @description 用户公开信息。 */
         UserData: {
@@ -1245,13 +2280,25 @@ export interface components {
              *     **but hiding a control is not authorisation** — the server re-checks everything.
              */
             permissions: components["schemas"]["PermissionMatrix"];
-            /** @description Account status: `active` or `disabled`. */
+            /** @description Account status: `active` or `banned`. */
             status: string;
             /** @description IANA time zone name. */
             timezone: string;
             two_factor?: components["schemas"]["TwoFactorState"] | null;
             /** @description Username. */
             username: string;
+        };
+        Verified: {
+            verified: boolean;
+        };
+        /** @description Token used to verify an email address. */
+        VerifyEmailBody: {
+            /** @description Single-use token from the email. */
+            token: string;
+        };
+        ViewCount: {
+            /** Format: int64 */
+            view_count: number;
         };
     };
     responses: never;
@@ -1280,12 +2327,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Alerts */
+            /** @description Non-EOL alerts */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Paged_AlertData"];
+                };
             };
         };
     };
@@ -1310,7 +2359,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Acknowledgment"];
+                };
             };
             /** @description Validation failed */
             422: {
@@ -1343,7 +2394,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Paged_ArticleSummary"];
+                };
             };
         };
     };
@@ -1368,7 +2421,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ArticleDetail"];
+                };
             };
             /** @description Idempotency key or slug conflict */
             409: {
@@ -1396,7 +2451,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_BookmarkResult"];
+                };
+            };
+            /** @description Article not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
@@ -1417,7 +2483,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_BookmarkResult"];
+                };
             };
         };
     };
@@ -1438,7 +2506,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_LikeResult"];
+                };
+            };
+            /** @description Article not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
@@ -1459,7 +2538,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_LikeResult"];
+                };
             };
         };
     };
@@ -1484,14 +2565,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ArticleTransition"];
+                };
             };
             /** @description Invalid state transition */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
             };
             /** @description Validation failed */
             422: {
@@ -1519,7 +2604,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ArticleDetail"];
+                };
             };
             /** @description Slug moved */
             301: {
@@ -1554,7 +2641,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Deleted"];
+                };
             };
         };
     };
@@ -1579,7 +2668,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ArticleDetail"];
+                };
             };
         };
     };
@@ -1603,7 +2694,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Paged_CommentData"];
+                };
             };
         };
     };
@@ -1631,7 +2724,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_CommentData"];
+                };
             };
             /** @description Idempotency key conflict */
             409: {
@@ -1659,7 +2754,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ViewCount"];
+                };
             };
             /** @description No public article */
             404: {
@@ -1701,7 +2798,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Paged_AuditRecord"];
+                };
             };
         };
     };
@@ -1712,14 +2811,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallengeBody"];
+            };
+        };
         responses: {
             /** @description Session established */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_LoginData"];
+                };
             };
         };
     };
@@ -1737,7 +2842,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Sent"];
+                };
             };
         };
     };
@@ -1759,7 +2866,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_RecoveryCodes"];
+                };
             };
         };
     };
@@ -1770,14 +2879,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeBody"];
+            };
+        };
         responses: {
             /** @description Enabled */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_RecoveryCodes"];
+                };
             };
         };
     };
@@ -1795,7 +2910,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_TotpEnrollment"];
+                };
             };
         };
     };
@@ -1817,7 +2934,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_FactorResult"];
+                };
             };
         };
     };
@@ -1828,14 +2947,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailBody"];
+            };
+        };
         responses: {
             /** @description Verified */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Verified"];
+                };
             };
         };
     };
@@ -1853,7 +2978,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Sent"];
+                };
             };
         };
     };
@@ -1888,7 +3015,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description Account disabled */
+            /** @description Account banned */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2001,7 +3128,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Paged_CategoryData"];
+                };
             };
         };
     };
@@ -2012,14 +3141,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryBody"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_CategoryData"];
+                };
             };
         };
     };
@@ -2040,7 +3175,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_CategoryData"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
@@ -2061,7 +3207,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Deleted"];
+                };
             };
         };
     };
@@ -2075,14 +3223,20 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryBody"];
+            };
+        };
         responses: {
             /** @description Updated */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_CategoryData"];
+                };
             };
         };
     };
@@ -2105,7 +3259,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Paged_CommentData"];
+                };
             };
         };
     };
@@ -2126,7 +3282,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Deleted"];
+                };
             };
         };
     };
@@ -2151,7 +3309,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_CommentTransition"];
+                };
             };
             /** @description Validation failed */
             422: {
@@ -2183,7 +3343,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Paged_MediaData"];
+                };
             };
         };
     };
@@ -2194,14 +3356,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadForm"];
+            };
+        };
         responses: {
             /** @description Uploaded */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_MediaData"];
+                };
             };
         };
     };
@@ -2222,7 +3390,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "image/jpeg": components["schemas"]["ImageBytes"];
+                    "image/png": components["schemas"]["ImageBytes"];
+                    "image/webp": components["schemas"]["ImageBytes"];
+                    "image/gif": components["schemas"]["ImageBytes"];
+                    "image/avif": components["schemas"]["ImageBytes"];
+                };
             };
         };
     };
@@ -2243,7 +3417,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Deleted"];
+                };
             };
         };
     };
@@ -2265,7 +3441,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Paged_PageData"];
+                };
             };
         };
     };
@@ -2276,14 +3454,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageBody"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_PageData"];
+                };
             };
         };
     };
@@ -2304,7 +3488,25 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_PageData"];
+                };
+            };
+            /** @description Published page moved */
+            301: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
@@ -2325,7 +3527,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Deleted"];
+                };
             };
         };
     };
@@ -2339,14 +3543,20 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageBody"];
+            };
+        };
         responses: {
             /** @description Updated */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_PageData"];
+                };
             };
         };
     };
@@ -2364,7 +3574,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_SettingsData"];
+                };
             };
         };
     };
@@ -2375,14 +3587,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
         responses: {
             /** @description Updated */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_SettingsData"];
+                };
             };
         };
     };
@@ -2490,7 +3708,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Paged_ManagedUser"];
+                };
             };
         };
     };
@@ -2501,14 +3721,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
         responses: {
             /** @description Registered */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Registered"];
+                };
             };
         };
     };
@@ -2548,14 +3774,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileBody"];
+            };
+        };
         responses: {
             /** @description Updated */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ManagedUser"];
+                };
             };
         };
     };
@@ -2578,7 +3810,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BookmarkIds"];
+                };
             };
             /** @description Invalid cursor or page size */
             422: {
@@ -2609,7 +3843,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_PasswordChanged"];
+                };
             };
         };
     };
@@ -2630,7 +3866,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ManagedUser"];
+                };
             };
         };
     };
@@ -2651,7 +3889,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Deleted"];
+                };
             };
         };
     };
@@ -2665,14 +3905,20 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileBody"];
+            };
+        };
         responses: {
             /** @description Updated */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ManagedUser"];
+                };
             };
         };
     };
@@ -2686,14 +3932,20 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminBody"];
+            };
+        };
         responses: {
             /** @description Updated */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AdminResult"];
+                };
             };
         };
     };
@@ -2707,14 +3959,20 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BanBody"];
+            };
+        };
         responses: {
             /** @description Banned */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ManagedUser"];
+                };
             };
         };
     };
@@ -2735,7 +3993,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ManagedUser"];
+                };
             };
         };
     };
@@ -2749,14 +4009,20 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupBody"];
+            };
+        };
         responses: {
             /** @description Updated */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_GroupResult"];
+                };
             };
         };
     };
@@ -2770,14 +4036,20 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermissionsBody"];
+            };
+        };
         responses: {
             /** @description Replaced */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_PermissionsResult"];
+                };
             };
         };
     };
@@ -2817,38 +4089,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_HealthData"];
-                };
-            };
-        };
-    };
-    metrics: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Metrics access token */
-                "X-Metrics-Token"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Metrics in Prometheus text format */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": unknown;
-                };
-            };
-            /** @description Missing or invalid metrics token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

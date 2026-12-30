@@ -1,4 +1,5 @@
 use super::pagination;
+use crate::api::dto::responses as wire;
 use crate::api::handlers::Query;
 use crate::api::json;
 use crate::api::middleware::auth::MaybeUser;
@@ -45,7 +46,13 @@ pub struct PageListQuery {
 }
 
 /// `GET /api/v1/pages`
-#[utoipa::path(get, path = "/api/v1/pages", tag = "pages", params(PageListQuery), responses((status = 200, description = "Pages")))]
+#[utoipa::path(
+    get,
+    path = "/api/v1/pages",
+    tag = "pages",
+    params(PageListQuery),
+    responses((status = 200, description = "Pages", body = wire::Paged<wire::PageData>))
+)]
 pub async fn list_pages(
     State(state): State<AppState>,
     MaybeUser(user): MaybeUser,
@@ -104,7 +111,7 @@ pub async fn list_pages(
     path = "/api/v1/pages/{slug}",
     tag = "pages",
     params(("slug" = String, Path, description = "Page slug")),
-    responses((status = 200, description = "Page"))
+    responses((status = 200, description = "Page", body = wire::ApiResponse<wire::PageData>), (status=301,description="Published page moved"),(status=404,description="Not found",body=crate::error::ProblemDetails))
 )]
 pub async fn get_page(
     State(state): State<AppState>,
@@ -120,7 +127,8 @@ pub async fn get_page(
                     [(header::LOCATION, format!("/api/v1/pages/{current}"))],
                 )
                     .into_response(),
-                _ => AppError::NotFound.into_response(),
+                Ok(None) => AppError::NotFound.into_response(),
+                Err(error) => AppError::Internal(error.into()).into_response(),
             };
         }
         Err(error) => return AppError::Internal(anyhow::anyhow!(error)).into_response(),

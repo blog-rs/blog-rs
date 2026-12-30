@@ -41,12 +41,12 @@ impl Config {
                     LogFormat::Pretty => "pretty",
                 },
                 "log_filter": self.telemetry.log_filter,
+                "metrics_bind": self.telemetry.metrics_bind,
                 "metrics_token_set": self.telemetry.metrics_token.is_some(),
                 "metrics_allow_unauthenticated": self.telemetry.metrics_allow_unauthenticated,
             },
             "auth": {
                 "jwt_secret_set": !self.auth.jwt_secret.expose().is_empty(),
-                "jwt_secret_len": self.auth.jwt_secret.expose().len(),
                 "jwt_issuer": self.auth.jwt_issuer,
                 "jwt_audience": self.auth.jwt_audience,
                 "access_ttl_secs": self.auth.access_ttl_secs,
@@ -64,6 +64,9 @@ impl Config {
                 "log_token": self.bootstrap.log_token,
             },
             "eol": {
+                "pushgateway_enabled": self.eol.pushgateway_url.is_some(),
+                "pushgateway_token_set": self.eol.pushgateway_token.is_some(),
+                "monitoring_site": self.eol.monitoring_site,
                 "allow_stale_cache": self.eol.allow_stale_cache,
                 "cache_dir": self.eol.cache_dir.display().to_string(),
                 "connect_timeout_secs": self.eol.connect_timeout_secs,

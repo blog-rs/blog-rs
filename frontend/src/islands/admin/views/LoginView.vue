@@ -20,8 +20,6 @@ import {loadSession, markBanned, session} from '../session';
 import {errorMessage, notify} from '../feedback';
 import {t} from '../i18n';
 
-import ToggleSwitch from '../components/ToggleSwitch.vue';
-
 type Stage = 'credentials' | 'challenge' | 'enroll';
 
 const stage = ref<Stage>('credentials');
@@ -29,7 +27,6 @@ const username = ref('');
 const password = ref('');
 const code = ref('');
 const method = ref<'totp' | 'email' | 'recovery_code'>('totp');
-const trustDevice = ref(false);
 const submitting = ref(false);
 const errorText = ref<string | null>(null);
 const emailSent = ref(false);
@@ -115,7 +112,6 @@ async function submitChallenge(): Promise<void> {
       body: {
         method: method.value,
         code: code.value.trim(),
-        trust_device: trustDevice.value,
       },
     });
     await loadSession();
@@ -230,11 +226,6 @@ async function submitChallenge(): Promise<void> {
           data-testid="login-code"
         />
       </label>
-
-      <ToggleSwitch
-        v-model="trustDevice"
-        :label="t('admin.login.trustDevice')"
-      />
 
       <p
         v-if="errorText"

@@ -1,4 +1,5 @@
 use super::comment_status_out;
+use crate::api::dto::responses as wire;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
 use crate::api::{handlers, json};
@@ -67,7 +68,7 @@ pub struct CommentModerationBody {
     summary = "Moderate a comment",
     params(("id" = Uuid, Path, description = "Comment id")),
     request_body = CommentModerationBody,
-    responses((status = 200, description = "Updated"), (status = 422, description = "Validation failed"))
+    responses((status = 200, description = "Updated", body = wire::ApiResponse<wire::CommentTransition>), (status = 422, description = "Validation failed"))
 )]
 pub async fn update_comment(
     State(state): State<AppState>,
@@ -98,7 +99,7 @@ pub async fn update_comment(
     path = "/api/v1/comments/{id}",
     tag = "comments",
     params(("id" = Uuid, Path, description = "Comment id")),
-    responses((status = 200, description = "Deleted"))
+    responses((status = 200, description = "Deleted", body = wire::ApiResponse<wire::Deleted>))
 )]
 pub async fn delete_comment(
     State(state): State<AppState>,

@@ -6,7 +6,7 @@
  * - 列表 `GET /pages`，可按 `status=published|draft` 过滤（游标分页）；
  * - 新建 `POST /pages`，编辑 `PATCH /pages/{slug}`（用 slug 定位，改 slug 后旧地址 301）；
  * - 删除 `DELETE /pages/{slug}`；
- * - 正文以 Markdown 原文保存，渲染在构建期完成。
+ * - 正文以 Markdown 原文保存，读者打开页面时由浏览器渲染。
  *
  * 预览：复用 `@/lib/markdown/preview`。该模块**先整体 HTML 转义**，
  * 再只输出它自己拼装的固定标签，因此 v-html 里不可能出现不可信 HTML

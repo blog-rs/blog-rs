@@ -23,7 +23,9 @@ mod slugs;
 
 pub use content::{ArticleEdit, NewArticle, insert, update_content};
 pub use listing::list;
-pub use lookup::{find_by_id, find_by_slug, lock_by_slug, public_counter, record_view};
+pub use lookup::{
+    find_by_id, find_by_key, find_by_slug, lock_by_slug, public_counter, record_view,
+};
 pub use pagination::{ArticlePage, ArticleSort, Cursor, ListFilter};
 pub use publication::{
     approve, archive, cancel_schedule, lock_transition, publish, publish_due, reject, schedule,
@@ -58,6 +60,8 @@ pub struct ArticleRow {
     pub author_id: Uuid,
     /// 状态：`draft` / `scheduled` / `published` / `archived`。
     pub status: String,
+    /// 本次查询使用的数据库时间。
+    pub read_at: Timestamp,
     /// 首次发布时间。
     pub published_at: Option<Timestamp>,
     /// 定时发布时间。
@@ -80,7 +84,8 @@ impl ArticleRow {
     /// 只有已发布**且发布时间已到**的文章可见。`scheduled` 且 `publish_at <= now()`
     /// 也算可见——调度器可能有几十秒延迟，不能因为调度没跑就让文章"消失"。
     #[must_use]
-    pub fn is_publicly_visible(&self, now: jiff::Timestamp) -> bool {
+    pub fn is_publicly_visible(&self) -> bool {
+        let now = self.read_at.to_jiff();
         match self.status.as_str() {
             "published" => self.published_at.is_some_and(|at| at.to_jiff() <= now),
             "scheduled" => self.publish_at.is_some_and(|at| at.to_jiff() <= now),
@@ -97,6 +102,7 @@ impl ArticleRow {
 
 fn row_to_article(row: &sqlx::postgres::PgRow) -> ArticleRow {
     ArticleRow {
+        read_at: row.get("read_at"),
         id: row.get("id"),
         slug: row.get("slug"),
         title: row.get("title"),

@@ -7,10 +7,10 @@ use serde_json::json;
 use uuid::Uuid;
 
 pub(in crate::api::handlers) fn meta(page_size: i64, next: Option<String>) -> serde_json::Value {
-    json!({
-        "page_size": page_size,
-        "next_cursor": next,
-        "has_more": next.is_some(),
+    json!(crate::api::dto::responses::PageMeta {
+        page_size,
+        has_more: next.is_some(),
+        next_cursor: next,
     })
 }
 

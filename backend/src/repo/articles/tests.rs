@@ -103,37 +103,38 @@ fn visibility_follows_the_state_machine() {
         require_comment_approval: "inherit".into(),
         created_at: now.into(),
         updated_at: now.into(),
+        read_at: now.into(),
     };
 
     // 草稿：不可见
-    assert!(!article.is_publicly_visible(now));
+    assert!(!article.is_publicly_visible());
     assert!(article.is_unpublished());
 
     // 已发布且时间已到：可见
     article.status = "published".into();
     article.published_at = Some((now - jiff::SignedDuration::from_mins(1)).into());
-    assert!(article.is_publicly_visible(now));
+    assert!(article.is_publicly_visible());
     assert!(!article.is_unpublished());
 
     // 已发布但发布时间在未来（数据异常）：不可见
     article.published_at = Some((now + jiff::SignedDuration::from_mins(1)).into());
-    assert!(!article.is_publicly_visible(now));
+    assert!(!article.is_publicly_visible());
 
     // 定时且已到点：**可见** —— 调度器可能有几十秒延迟，
     // 不能因为调度没跑就让文章"消失"
     article.status = "scheduled".into();
     article.published_at = None;
     article.publish_at = Some((now - jiff::SignedDuration::from_secs(1)).into());
-    assert!(article.is_publicly_visible(now));
+    assert!(article.is_publicly_visible());
     assert!(article.is_unpublished());
 
     // 定时但未到点：不可见
     article.publish_at = Some((now + jiff::SignedDuration::from_hours(1)).into());
-    assert!(!article.is_publicly_visible(now));
+    assert!(!article.is_publicly_visible());
 
     // 已归档：公开可见性由 published_at 决定（保留原发布时间）
     article.status = "archived".into();
     article.publish_at = None;
     article.published_at = Some((now - jiff::SignedDuration::from_hours(24)).into());
-    assert!(!article.is_publicly_visible(now), "归档内容不再公开可见");
+    assert!(!article.is_publicly_visible(), "归档内容不再公开可见");
 }

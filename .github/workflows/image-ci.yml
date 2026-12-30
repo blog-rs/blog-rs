@@ -20,6 +20,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  TRIVY_DISABLE_TELEMETRY: 'true'
+  TRIVY_SKIP_VERSION_CHECK: 'true'
+
 jobs:
   scan:
     name: image / trivy-scan

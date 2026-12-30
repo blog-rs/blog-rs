@@ -18,6 +18,18 @@ fn blocks_scanners_and_ai_scrapers_but_allows_search_engines() {
             "should block {bad}"
         );
     }
+    // 冒充搜索引擎不能绕过黑名单。
+    for spoofed in [
+        "sqlmap/1.7 (compatible; Googlebot/2.1)",
+        "Googlebot/2.1 Scrapy/2.11",
+    ] {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::USER_AGENT, HeaderValue::from_str(spoofed).unwrap());
+        assert!(
+            policy.is_blocked_user_agent(&Method::GET, "/", &headers),
+            "should block {spoofed}"
+        );
+    }
     for good in [
         "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
         "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",

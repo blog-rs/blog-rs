@@ -23,7 +23,7 @@ Astro 7、Vue 3、Tailwind CSS 4 和 TypeScript 的博客前端。构建产物�
 | ② | API 客户端：`apiFetch`、单飞刷新、CSRF、游标分页、`problem.type` 映射 | ✅ |
 | ③ | 公共站点：首页/列表/详情/分类/独立页/归档/搜索/RSS/sitemap/404 + 浏览器端 Markdown 渲染 | ✅ |
 | ④ | 管理后台第一批：登录 + 2FA、文章编辑与定时发布、评论审批 | ✅ |
-| ⑤ | 管理后台第二批：媒体、分类、页面、用户与权限、设置、告警、审计、个人资料 | ✅ |
+| ⑤ | 管理后台第二批：媒体、分类、页面、用户与权限、设置、审计、个人资料 | ✅ |
 | ⑥ | SEO / 可访问性 / 性能收敛 + CI + 体积预算 | ✅ |
 
 页面数量随公开内容、分页和外链确认页增长，构建日志会报告总数。首屏和延迟加载的体积可用 `pnpm check:budgets` 查看。
@@ -119,6 +119,7 @@ pnpm e2e         # Playwright：公共站 + 后台 + axe（需要先 pnpm build�
 | `BLOG_DATA_SOURCE` | `api` | `fixtures` 必须显式开启；`api` 抓不到后端 → **构建失败**（绝不产出空站点） |
 | `BLOG_ENV` | `dev` | `dev` \| `ci` \| `prod` |
 | `BLOG_FIXTURES_MAX_ENV` | `ci` | `fixtures` 在更高环境级别下**直接抛错**，防止样例数据发上线 |
+| `BLOG_CI_TOKEN` | 未配置 | 构建进程专用的 64 位十六进制随机凭证。启用时须显式设置 `BLOG_API_ORIGIN`。参见[配额配置](../README.md#自动构建的独立读取配额) |
 | `BLOG_ALLOW_EMPTY_SITE` | `false` | 默认拒绝构建「0 文章 + 0 页面」的空站点 |
 
 ---
@@ -343,6 +344,10 @@ BLOG_DATA_SOURCE=fixtures BLOG_ENV=ci ./scripts/build_images.sh --builder docker
 
 CI 固定 Melange 0.67.0、apko 1.5.26、Trivy 0.77.0。手动运行 Image security 时可选 Docker，手动运行不会发布。用 `BLOG_IMAGE_TAG` 自定义标签，默认 `local`。用 `BLOG_IMAGE_OUTPUT` 调整归档输出目录。若选用 Compose 部署，按[快速部署](../README.md#快速部署)导入或使用本地镜像，然后执行 `docker compose up -d --no-build`。
 
+所有真实构建都会检查空站。外链确认页只枚举公开文章正文和页面列表里的正文，按目标去重并生成中英文路径。构建不会逐篇加载评论。`rebuild.yml`、直接运行 `pnpm build` 和镜像脚本都支持独立的 CI 读取配额。
+
+使用 `scripts/build_images.sh` 并提供 `BLOG_CI_TOKEN` 时，Docker 模式通过 BuildKit secret `blog_ci_token` 只在静态构建步骤挂载原值。使用 Melange 和 apko 时，构建机还需 Node.js 22+ 和 pnpm 10.34.9。脚本在临时目录按锁文件安装依赖，运行带凭证的 Astro 构建，检查产物中没有原值，再把生成的站点交给 Melange 打包。未配置凭证时，原有的 Melange 内部构建流程保持不变。普通 `docker compose build` 仍按匿名模式构建，部署环境仅提供摘要。
+
 生产构建使用 `BLOG_DATA_SOURCE=api BLOG_ENV=prod`（默认值），并传入
 `BLOG_SITE_URL` 和从构建容器可访问的 `BLOG_API_ORIGIN`，后者默认取站点地址。
 
@@ -380,6 +385,8 @@ IP 或 CIDR。网关使用直连 TCP 对端作为转发 IP。生产使用额外�
 该地址是负载均衡器的 IP。部署验证包括 `/robots.txt`、`/sitemap-index.xml`、
 中英文文章深链接，以及经网关请求的 `/api/v1/settings`。
 
+收到 SIGTERM 后，网关预留 5 秒完成正在处理的请求，运行时清理上限另为 3 秒。容器终止宽限期应至少为 10 秒。私有 HTTP 测试站点缺少 `crypto.randomUUID()` 时，后台和评论会通过 `crypto.getRandomValues()` 生成 UUID v4 幂等键。生产使用 HTTPS，CI 凭证仍仅允许通过 HTTPS 或本机回环地址发送。
+
 ### 静态文件与路由约定
 
 产物就是 `dist/`，没有任何 Node 运行时依赖：
@@ -395,7 +402,9 @@ dist/
 └── _astro/*.js|*.css          # 内容哈希，可长缓存
 ```
 
-文章详情直达或刷新时，Pingora 会匿名请求同源后端的文章详情，按正文语言填充 canonical、标题、描述和 Open Graph。浏览器仍从 API 加载正文与评论。未发布或不存在的文章返回 404，后端暂不可用时返回 503。公共路由的尾斜杠会重定向到规范路径。构建时应确保站点设置 `site.base_url` 与 `BLOG_SITE_URL` 相同。
+文章详情直达或刷新时，Pingora 会匿名请求同源后端的文章详情，按正文语言填充 canonical、标题、描述和 Open Graph。浏览器仍从 API 加载正文与评论。未发布或不存在的文章返回 404，后端暂不可用时返回 503。公共路由的尾斜杠会重定向到规范路径。页面和分类直达也会检查目标是否存在，缺失返回 404。已发布文章或页面的旧地址跳转至新地址，并保留语言前缀。
+
+生产构建校验 `BLOG_SITE_URL` 与 API 的 `site.base_url` 一致。部署时给网关和后端设置相同的 `BLOG_PUBLIC_BASE_URL`，即可统一已有镜像的规范链接、robots.txt、RSS 和 sitemap。后台会将部署管理的地址显示为只读。
 
 网关侧要点（详见 [`gateway-design.md`](https://github.com/blog-rs/docs/blob/dev/frontend/gateway-design.md)）：
 
@@ -447,6 +456,23 @@ Markdown 源码和预览，媒体库可复制图片链接。
 
 部署验收时，发布一篇测试文章，在新浏览器会话中分别直接打开中文和英文入口的文章地址并刷新。检查地址保留、界面语言和正文加载，再检查对应语言的 RSS 是否立即包含新文章。仓库的[重建工作流](../.github/workflows/rebuild.yml)每 30 分钟调度一次，也支持手动触发。
 
+- 仓库配置了 `BLOG_API_ORIGIN` 或同源地址 `BLOG_SITE_URL` 时，工作流从指定站点读取内容。后端不可达、预检失败或站点为空都会使构建失败，不会改用测试数据。只有此路径可上传 `dist-production` 并调用可选的 `DEPLOY_WEBHOOK_URL`。
+- 两个地址均未配置时，Actions 在独立作业中启动临时 PostgreSQL、Valkey、Axum 和 Pingora，执行迁移并写入 125 篇公开文章及一个页面。使用本次运行随机生成的 CI 凭据完成站点地址、空站、外链、抓取数量及中英文入口检查，执行相同的体积预算。此路径只上传保留一天的 `dist-test-only`，不会调用发布钩子。
+
 站点在 `/robots.txt` 中对 [Anthropic 的三种爬虫](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler)（`ClaudeBot`、`Claude-User`、`Claude-SearchBot`）及旧标识 `Claude-Web`、`anthropic-ai` 分别声明 `Disallow: /`。同时，Pingora 网关与后端均默认将 [Anthropic 官方爬虫 IP 列表](https://claude.com/crawling/bots.json) 中的全部网段纳入访问黑名单，对来自黑名单 IP 的所有请求直接返回 403（不依赖客户端自报 UA，也不受 `BLOG_GATEWAY_ANTI_SCRAPE=false` 影响）；可通过 `BLOG_GATEWAY_BLOCKED_IPS` / `BLOG_BLOCKED_IPS` 追加更多 IP/CIDR，前置负载均衡器场景下通过 `BLOG_GATEWAY_TRUSTED_PROXIES` 声明可信代理网段以解析真实客户端 IP。对于非黑名单 IP 但自报上述 Anthropic UA 的请求，Pingora 与后端默认允许其用 GET 或 HEAD 读取 `/robots.txt`，对其余页面、资源、API、RSS 和 Sitemap 请求返回 403。
 
 爬虫通过 `/robots.txt` 中的 `Sitemap` 指令发现 `/sitemap-index.xml`。部署后从线上 `robots.txt` 跟进索引及其引用的 XML 文件（如 `/sitemap-0.xml`），确认都可通过网关访问，且 `<loc>` 使用对外域名。每次静态构建会列出构建时公开的文章、独立页面、分类和公共列表页。文章按正文语言列出规范 URL，使用仓库内的 Pingora 网关时，RSS 和 sitemap 请求优先转发到后端，按数据库当前公开内容生成。发布、归档和删除后无需重建，纯静态托管仍使用构建期快照。
+
+## 真实后端浏览器回归
+
+在隔离环境中配置可建临时数据库的 `DATABASE_URL` 和专用的 `BLOG_TEST_VALKEY_URL`，从应用仓库根目录运行以下命令。测试会自动创建随机凭证、测试账号、临时站点和本机监听端口。若已安装 Chrome，可设置 `PLAYWRIGHT_CHANNEL=chrome` 并跳过浏览器下载。
+
+```bash
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend exec playwright install chromium
+cargo build --locked --manifest-path frontend/gateway/Cargo.toml
+cd backend
+cargo test --locked --features real-e2e --test permission_writes browser::real_site -- --ignored --nocapture
+```
+
+测试包括空站策略、105 篇匿名构建、125 篇带凭证的构建、独立限流、OpenAPI 响应校验、分类与搜索及归档翻页、改名后再保存、发布、旧链接和失效审核。测试服务只监听本机回环地址。请勿指定生产数据库或缓存。

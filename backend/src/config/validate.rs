@@ -6,11 +6,39 @@ impl Config {
     /// # Errors
     /// 组合非法时返回 [`ConfigError::Combination`]。
     pub fn validate(&self) -> Result<()> {
+        if !super::valid_origin(&self.auth.public_base_url) {
+            return Err(ConfigError::Combination(
+                "BLOG_PUBLIC_BASE_URL must be an HTTP(S) origin".into(),
+            ));
+        }
+        self.validate_build_access()?;
         self.validate_storage()?;
         self.validate_eol()?;
+        self.validate_pushgateway()?;
         self.validate_production()?;
         self.validate_auth()?;
         self.validate_telemetry()?;
+        Ok(())
+    }
+
+    fn validate_build_access(&self) -> Result<()> {
+        if !(1..=60_000).contains(&self.http.ci_reads_per_minute) {
+            return Err(ConfigError::Combination(
+                "BLOG_CI_READS_PER_MINUTE must be in 1..=60000".into(),
+            ));
+        }
+        if let Some(value) = &self.http.ci_token_sha256 {
+            let hash = value.expose();
+            if hash.len() != 64
+                || !hash
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+            {
+                return Err(ConfigError::Combination(
+                    "BLOG_CI_TOKEN_SHA256 must be a lowercase SHA-256 hex digest".into(),
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -52,6 +80,34 @@ impl Config {
             return Err(ConfigError::Combination(format!(
                 "unknown product in BLOG_EOL_STRICT_PRODUCTS: {product}"
             )));
+        }
+        Ok(())
+    }
+
+    fn validate_pushgateway(&self) -> Result<()> {
+        let url = self.eol.pushgateway_url.as_deref();
+        if url.is_some_and(|v| !super::valid_origin(v)) {
+            return Err(ConfigError::Combination(
+                "BLOG_EOL_PUSHGATEWAY_URL must be an HTTP(S) origin without credentials or a path"
+                    .into(),
+            ));
+        }
+        if let Some(token) = &self.eol.pushgateway_token
+            && (!url.is_some_and(|v| v.starts_with("https://")) || !valid_token(token))
+        {
+            return Err(ConfigError::Combination(
+                "BLOG_EOL_PUSHGATEWAY_TOKEN requires HTTPS and a visible ASCII token".into(),
+            ));
+        }
+        let label = &self.eol.monitoring_site;
+        if !(1..=128).contains(&label.len())
+            || !label
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            return Err(ConfigError::Combination(
+                "BLOG_MONITORING_SITE must match [a-zA-Z0-9_-]{1,128}".into(),
+            ));
         }
         Ok(())
     }
@@ -120,19 +176,32 @@ impl Config {
             ));
         }
 
-        // 生产环境下 /metrics 必须二选一：要么配令牌，要么显式承认只靠网络隔离。
-        // 不这样做的话，"忘记配令牌"会静默地把指标端点暴露出去。
-        if self.app.env.is_prod()
-            && self.telemetry.metrics_token.is_none()
-            && !self.telemetry.metrics_allow_unauthenticated
+        let Some(addr) = self.telemetry.metrics_bind else {
+            return Ok(());
+        };
+        if addr.port() == 0 || addr.port() == self.http.bind.port() {
+            return Err(ConfigError::Combination(
+                "BLOG_METRICS_BIND must use a dedicated nonzero port".into(),
+            ));
+        }
+        if let Some(token) = &self.telemetry.metrics_token {
+            if !valid_token(token) {
+                return Err(ConfigError::Combination(
+                    "BLOG_METRICS_TOKEN must be a visible ASCII token".into(),
+                ));
+            }
+        } else if !addr.ip().is_loopback()
+            || (self.app.env.is_prod() && !self.telemetry.metrics_allow_unauthenticated)
         {
             return Err(ConfigError::Combination(
-                "in production either set BLOG_METRICS_TOKEN or explicitly set \
-                 BLOG_METRICS_ALLOW_UNAUTHENTICATED=true to state that /metrics is \
-                 protected by network isolation only"
-                    .to_owned(),
+                "BLOG_METRICS_BIND requires BLOG_METRICS_TOKEN. Unauthenticated production scrapes require loopback and BLOG_METRICS_ALLOW_UNAUTHENTICATED=true".into(),
             ));
         }
         Ok(())
     }
+}
+
+fn valid_token(value: &super::Secret) -> bool {
+    let raw = value.expose().as_bytes();
+    !raw.is_empty() && raw.iter().all(u8::is_ascii_graphic)
 }

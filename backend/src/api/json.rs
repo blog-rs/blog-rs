@@ -42,6 +42,7 @@ where
     /// Business payload of this response.
     pub data: T,
     /// Pagination and other metadata. Always present (`{}` when empty) so clients never need an `Option` check.
+    #[schema(value_type=Object)]
     pub meta: serde_json::Value,
 }
 

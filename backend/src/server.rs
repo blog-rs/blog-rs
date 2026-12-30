@@ -1,25 +1,30 @@
 //! HTTP listener lifecycle and bounded graceful shutdown.
 use super::exit_code;
 use blog_backend::{ExitCode as AppExitCode, api, config::Config};
-use std::{
-    future::{Future, IntoFuture},
-    net::SocketAddr,
-    process::ExitCode,
-    time::Duration,
-};
+use std::{future::Future, net::SocketAddr, process::ExitCode, time::Duration};
 use tokio::net::TcpListener;
 
-pub(super) async fn serve(state: api::AppState, config: &Config) -> ExitCode {
-    let router = api::router::build(state);
+pub(super) async fn serve(
+    state: api::AppState,
+    config: &Config,
+    snapshot: tokio::sync::watch::Receiver<String>,
+) -> ExitCode {
+    let router = api::router::build(state.clone());
 
-    let listener = match TcpListener::bind(config.http.bind).await {
+    let listener = match bind_listener(config.http.bind).await {
         Ok(listener) => listener,
-        Err(error) => {
-            tracing::error!(bind = %config.http.bind, error = %error, "failed to bind the listening socket");
-            return exit_code(AppExitCode::DependencyUnavailable);
-        }
+        Err(code) => return code,
     };
-
+    let metrics = match config.telemetry.metrics_bind {
+        Some(bind) => match bind_listener(bind).await {
+            Ok(listener) => {
+                tracing::info!(%bind, "private metrics listener started");
+                Some(listener)
+            }
+            Err(code) => return code,
+        },
+        None => None,
+    };
     let local_addr = listener.local_addr().unwrap_or(config.http.bind);
     tracing::info!(
         http.bind = %local_addr,
@@ -30,19 +35,22 @@ pub(super) async fn serve(state: api::AppState, config: &Config) -> ExitCode {
 
     let shutdown_timeout = Duration::from_secs(config.http.shutdown_timeout_secs);
     let (shutdown_started, shutdown_received) = tokio::sync::oneshot::channel();
-    // 必须用 `into_make_service_with_connect_info`：handler 里的 `ConnectInfo<SocketAddr>`
-    // 依赖这个扩展，否则会在运行时报 "Missing request extension" 并返回 500。
-    // 这个坑编译期发现不了——只有真正发一个请求才会炸。
+    let (closing, closed) = tokio::sync::watch::channel(false);
     let server = axum::serve(
         listener,
         router.into_make_service_with_connect_info::<SocketAddr>(),
     )
     .with_graceful_shutdown(async move {
         shutdown_signal().await;
+        let _ = closing.send(true);
         let _ = shutdown_started.send(());
     });
-
-    let outcome = drain_http(server.into_future(), shutdown_received, shutdown_timeout).await;
+    let scrape = serve_metrics(metrics, state, snapshot, closed);
+    let combined = async {
+        tokio::try_join!(async { server.await }, scrape)?;
+        Ok(())
+    };
+    let outcome = drain_http(combined, shutdown_received, shutdown_timeout).await;
 
     match outcome {
         Some(Ok(())) => tracing::info!("HTTP server shut down gracefully"),
@@ -56,6 +64,33 @@ pub(super) async fn serve(state: api::AppState, config: &Config) -> ExitCode {
         ),
     }
     ExitCode::SUCCESS
+}
+
+async fn bind_listener(addr: SocketAddr) -> Result<TcpListener, ExitCode> {
+    TcpListener::bind(addr).await.map_err(|error| {
+        tracing::error!(%addr, %error, "could not bind listening socket");
+        exit_code(AppExitCode::DependencyUnavailable)
+    })
+}
+
+async fn serve_metrics(
+    listener: Option<TcpListener>,
+    state: api::AppState,
+    snapshot: tokio::sync::watch::Receiver<String>,
+    mut closed: tokio::sync::watch::Receiver<bool>,
+) -> std::io::Result<()> {
+    let Some(listener) = listener else {
+        return Ok(());
+    };
+    let router = api::handlers::metrics::router(state.clone(), snapshot);
+    let monitor = blog_backend::telemetry::monitor(state);
+    let serve = axum::serve(listener, router).with_graceful_shutdown(async move {
+        let _ = closed.changed().await;
+    });
+    tokio::select! {
+        result = async { serve.await } => result,
+        () = monitor => Err(std::io::Error::other("dependency monitor stopped")),
+    }
 }
 
 pub(super) async fn drain_http(
@@ -72,11 +107,7 @@ pub(super) async fn drain_http(
 
 fn log_listening_endpoints(addr: SocketAddr) {
     let scheme = "http";
-    for (name, path) in [
-        ("liveness", "/healthz"),
-        ("readiness", "/readyz"),
-        ("metrics", "/metrics"),
-    ] {
+    for (name, path) in [("liveness", "/healthz"), ("readiness", "/readyz")] {
         tracing::info!(probe = name, url = %format!("{scheme}://{addr}{path}"), "operational endpoints ready");
     }
 }

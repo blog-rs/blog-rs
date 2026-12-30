@@ -140,7 +140,12 @@ impl CurrentUser {
         let cookie_token = headers
             .get(header::COOKIE)
             .and_then(|v| v.to_str().ok())
-            .and_then(|raw| cookies::get_cookie(raw, cookies::CookieKind::CsrfToken.name()))
+            .and_then(|raw| {
+                cookies::get_cookie(
+                    raw,
+                    cookies::CookieKind::CsrfToken.name(state.config().auth.cookie_secure),
+                )
+            })
             .ok_or_else(|| AppError::Unauthorized("Missing CSRF cookie".to_owned()))?;
 
         let header_token = headers
@@ -201,8 +206,11 @@ impl FromRequestParts<AppState> for CurrentUser {
             .and_then(|v| v.to_str().ok())
             .unwrap_or_default();
 
-        let access_token = cookies::get_cookie(raw_cookie, cookies::CookieKind::AccessToken.name())
-            .ok_or_else(|| AppError::Unauthorized("Not authenticated".to_owned()))?;
+        let access_token = cookies::get_cookie(
+            raw_cookie,
+            cookies::CookieKind::AccessToken.name(state.config().auth.cookie_secure),
+        )
+        .ok_or_else(|| AppError::Unauthorized("Not authenticated".to_owned()))?;
 
         // 令牌无效/过期一律 401，具体原因只进日志（不告诉客户端"是过期还是签名错"）
         let claims = state

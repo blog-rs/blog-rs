@@ -13,6 +13,7 @@
  * `astro check` 无法工作（详见 README 的「与设计文档的偏离」）。
  */
 import js from '@eslint/js';
+import {defineConfig} from 'eslint/config';
 import eslintConfigPrettier from 'eslint-config-prettier';
 import eslintPluginAstro from 'eslint-plugin-astro';
 import eslintPluginVue from 'eslint-plugin-vue';
@@ -20,7 +21,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import vueParser from 'vue-eslint-parser';
 
-export default tseslint.config(
+export default defineConfig(
   {
     ignores: [
       'dist/**',

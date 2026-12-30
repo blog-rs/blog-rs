@@ -14,7 +14,9 @@ import apko_archive
 def _image(service):
     """Build the relevant subset of an apko image config."""
     binary, uid, _ = apko_archive.SERVICES[service]
-    version = json.loads(Path("frontend/package.json").read_text())["version"]
+    version = json.loads(apko_archive.APP_MANIFEST.read_text(encoding="utf-8"))[
+        "version"
+    ]
     return {
         "os": "linux",
         "history": [{"created_by": "apko"}],

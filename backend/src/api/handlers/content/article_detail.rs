@@ -1,8 +1,9 @@
 use super::{Peer, actor_of, article_data, articles};
+use crate::api::dto::responses as wire;
 use crate::api::handlers::setup::client_ip;
+use crate::api::json;
 use crate::api::middleware::auth::MaybeUser;
 use crate::api::state::AppState;
-use crate::api::{handlers, json};
 use crate::error::AppError;
 use crate::kv::KvStore;
 use crate::perm::{Action, Resource};
@@ -13,7 +14,6 @@ use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
-use uuid::Uuid;
 
 /// `GET /api/v1/articles/{key}`
 #[utoipa::path(
@@ -22,7 +22,7 @@ use uuid::Uuid;
     tag = "articles",
     params(("key" = String, Path, description = "Slug or id")),
     responses(
-        (status = 200, description = "Article"),
+        (status = 200, description = "Article", body = wire::ApiResponse<wire::ArticleDetail>),
         (status = 301, description = "Slug moved"),
         (status = 404, description = "Not found")
     )
@@ -37,11 +37,7 @@ pub async fn get_article(
         .as_ref()
         .map(|user| actor_of(user, &headers, &state, None));
     let svc = articles(&state);
-    let slug = match article_slug(&state, &key).await {
-        Ok(slug) => slug,
-        Err(error) => return error.into_response(),
-    };
-    match svc.get_visible(actor.as_ref(), &slug).await {
+    match svc.get_visible(actor.as_ref(), &key).await {
         Ok(Some(row)) => {
             let can_edit = user.as_ref().is_some_and(|user| {
                 user.principal
@@ -75,7 +71,7 @@ pub async fn get_article(
     path = "/api/v1/articles/{key}/views",
     tag = "articles",
     params(("key" = String, Path, description = "Article slug or id")),
-    responses((status = 200, description = "Recorded view"), (status = 404, description = "No public article"))
+    responses((status = 200, description = "Recorded view", body = wire::ApiResponse<wire::ViewCount>), (status = 404, description = "No public article"))
 )]
 pub async fn record_article_view(
     State(state): State<AppState>,
@@ -127,18 +123,6 @@ pub async fn record_article_view(
         Ok(None) => AppError::NotFound.into_response(),
         Err(error) => AppError::Internal(error.into()).into_response(),
     }
-}
-
-async fn article_slug(state: &AppState, key: &str) -> Result<String, AppError> {
-    let Ok(id) = Uuid::parse_str(key) else {
-        return Ok(key.to_owned());
-    };
-    let slug = repo::articles::find_by_id(state.db(), id)
-        .await
-        .map_err(handlers::internal)?
-        .ok_or(AppError::NotFound)?
-        .slug;
-    Ok(slug)
 }
 
 async fn redirect_old_slug(svc: &ArticleService, actor: Option<&Actor>, key: &str) -> Response {

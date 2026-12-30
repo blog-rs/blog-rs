@@ -17,7 +17,7 @@ mod server;
 mod startup;
 use blog_backend::{
     ExitCode as AppExitCode, api,
-    auth::bootstrap::{self, BootstrapTokenStore},
+    auth::bootstrap::BootstrapTokenStore,
     eol::EolChecker,
     kv::{KvStore, RedisKv},
     repo::Repo,
@@ -96,7 +96,8 @@ async fn start(args: CliArgs) -> Result<ExitCode, AppExitCode> {
     let (config, telemetry) = startup::configure(args)?;
     let (db, valkey) = startup::connect(&config).await?;
     let kv: std::sync::Arc<dyn KvStore> = std::sync::Arc::new(RedisKv::new(valkey.clone()));
-    let lifecycle = EolChecker::new(config.eol.clone());
+    let mut lifecycle = EolChecker::new(config.eol.clone());
+    let snapshot = lifecycle.subscribe();
     let strict_lifecycle = config.app.safe_mode || !config.eol.strict_products.is_empty();
     if strict_lifecycle
         && lifecycle
@@ -112,16 +113,23 @@ async fn start(args: CliArgs) -> Result<ExitCode, AppExitCode> {
         Duration::from_secs(config.bootstrap.rotate_secs),
         config.bootstrap.log_token,
     ));
-    let rotation = bootstrap::spawn_rotation(std::sync::Arc::clone(&bootstrap_store));
-    tracing::info!(
-        bootstrap.token_file = %config.bootstrap.token_file.display(),
-        bootstrap.rotate_secs = config.bootstrap.rotate_secs,
-        bootstrap.log_token = config.bootstrap.log_token,
-        "bootstrap token rotation started"
-    );
-
     let auth_service =
         startup::authentication(&config, db.clone(), kv.clone(), bootstrap_store.clone())?;
+    let rotation = auth_service
+        .start_bootstrap_rotation()
+        .await
+        .map_err(|error| {
+            tracing::error!(%error, "could not determine bootstrap status");
+            AppExitCode::DependencyUnavailable
+        })?;
+    if rotation.is_some() {
+        tracing::info!(
+            bootstrap.token_file = %config.bootstrap.token_file.display(),
+            bootstrap.rotate_secs = config.bootstrap.rotate_secs,
+            bootstrap.log_token = config.bootstrap.log_token,
+            "bootstrap token rotation started"
+        );
+    }
     let lifecycle_db = db.clone();
     let lifecycle_valkey = valkey.clone();
     let lifecycle_period = Duration::from_secs(config.eol.recheck_interval_hours * 3600);
@@ -133,10 +141,15 @@ async fn start(args: CliArgs) -> Result<ExitCode, AppExitCode> {
             interval.tick().await;
         }
         loop {
-            interval.tick().await;
-            lifecycle
-                .check(&lifecycle_db, &lifecycle_valkey, kv.as_ref(), safe_mode)
-                .await;
+            tokio::select! {
+                biased;
+                _ = interval.tick() => {
+                    lifecycle.check(&lifecycle_db, &lifecycle_valkey, kv.as_ref(), safe_mode).await;
+                }
+                () = tokio::time::sleep(Duration::from_secs(60)), if lifecycle.delivery_pending() => {
+                    lifecycle.retry_delivery().await;
+                }
+            }
         }
     });
 
@@ -151,8 +164,10 @@ async fn start(args: CliArgs) -> Result<ExitCode, AppExitCode> {
     );
 
     let scheduler = tokio::spawn(schedule_publications(scheduler_db));
-    let outcome = server::serve(state, &config).await;
-    rotation.abort();
+    let outcome = server::serve(state, &config, snapshot).await;
+    if let Some(task) = rotation {
+        task.abort();
+    }
     scheduler.abort();
     lifecycle_task.abort();
 
@@ -161,11 +176,16 @@ async fn start(args: CliArgs) -> Result<ExitCode, AppExitCode> {
 
 async fn schedule_publications(scheduler_db: sqlx::PgPool) {
     let mut interval = tokio::time::interval(Duration::from_secs(30));
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         interval.tick().await;
         let service = ArticleService::new(Repo::new(scheduler_db.clone()));
-        match service.publish_due().await {
+        let result = service.publish_due().await;
+        blog_backend::telemetry::job_completed("publish_due", result.is_ok());
+        match result {
             Ok(ids) if !ids.is_empty() => {
+                metrics::counter!("blog_scheduled_articles_published_total")
+                    .increment(ids.len() as u64);
                 tracing::info!(count = ids.len(), "published due articles");
             }
             Ok(_) => {}
@@ -173,7 +193,9 @@ async fn schedule_publications(scheduler_db: sqlx::PgPool) {
                 tracing::error!(error = %error, "scheduled publish failed");
             }
         }
-        if let Err(error) = blog_backend::repo::idempotency::purge_expired(&scheduler_db).await {
+        let purge = blog_backend::repo::idempotency::purge_expired(&scheduler_db).await;
+        blog_backend::telemetry::job_completed("purge_idempotency", purge.is_ok());
+        if let Err(error) = purge {
             tracing::error!(%error, "could not remove expired idempotency records");
         }
     }

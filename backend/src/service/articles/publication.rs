@@ -37,13 +37,6 @@ impl ArticleService {
         id: Uuid,
         publish_at: Timestamp,
     ) -> Result<(), ArticleError> {
-        if publish_at.to_jiff() <= jiff::Timestamp::now() {
-            return Err(ArticleError::Validation {
-                field: "publish_at",
-                message: "must be in the future".to_owned(),
-            });
-        }
-
         let mut tx = self
             .repo
             .pool()
@@ -61,7 +54,12 @@ impl ArticleService {
                 message: "only drafts and scheduled articles can be scheduled".into(),
             });
         }
-        repo::articles::schedule(&mut tx, id, publish_at).await?;
+        if !repo::articles::schedule(&mut tx, id, publish_at).await? {
+            return Err(ArticleError::Validation {
+                field: "publish_at",
+                message: "must be in the future".to_owned(),
+            });
+        }
         repo::audit::append(
             &mut tx,
             audit(actor, "article.scheduled", id)
@@ -74,34 +72,20 @@ impl ArticleService {
         Ok(())
     }
 
-    /// 审批通过（仅管理员）：`pending` / `draft` → `published`。
+    /// Approve a pending submission or a draft, or reject a pending submission.
+    /// Check the state the reviewer saw while holding the same lock as the update.
     ///
     /// # Errors
-    /// 非管理员、资源不存在，或内部错误。
-    pub async fn approve(&self, actor: &Actor, id: Uuid) -> Result<(), ArticleError> {
-        self.review(actor, id, true).await
-    }
-
-    /// 审批拒绝（仅管理员）：`pending` → `draft`。
-    ///
-    /// # Errors
-    /// 非管理员、资源不存在，或内部错误。
-    pub async fn reject(&self, actor: &Actor, id: Uuid) -> Result<(), ArticleError> {
-        self.review(actor, id, false).await
-    }
-
-    async fn review(&self, actor: &Actor, id: Uuid, approve: bool) -> Result<(), ArticleError> {
+    /// Reject unauthorized, stale and invalid transitions and database failures.
+    pub async fn review(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        approve: bool,
+        expected: Option<&str>,
+    ) -> Result<String, ArticleError> {
         if !actor.principal.is_admin {
             return Err(ArticleError::Forbidden);
-        }
-        let Some(article) = repo::articles::find_by_id(self.repo.pool(), id).await? else {
-            return Err(ArticleError::NotFound);
-        };
-        if approve && article.author_id == actor.user_id {
-            return Err(ArticleError::Validation {
-                field: "author_id",
-                message: "authors cannot approve their own article".to_owned(),
-            });
         }
         let mut tx = self
             .repo
@@ -109,25 +93,41 @@ impl ArticleService {
             .begin()
             .await
             .map_err(|e| ArticleError::Internal(e.to_string()))?;
-        if approve {
-            repo::articles::approve(&mut tx, id).await?;
-        } else {
-            repo::articles::reject(&mut tx, id).await?;
+        let (author_id, before) = repo::articles::lock_transition(&mut tx, id)
+            .await?
+            .ok_or(ArticleError::NotFound)?;
+        if expected.is_some_and(|status| status != before) {
+            return Err(ArticleError::InvalidReview);
         }
-        let action = if approve {
-            "article.approved"
+        if approve && author_id == actor.user_id {
+            return Err(ArticleError::Validation {
+                field: "author_id",
+                message: "authors cannot approve their own article".to_owned(),
+            });
+        }
+        let (action, updated) = if approve {
+            (
+                "article.approved",
+                repo::articles::approve(&mut tx, id).await?,
+            )
         } else {
-            "article.rejected"
+            (
+                "article.rejected",
+                repo::articles::reject(&mut tx, id).await?,
+            )
         };
+        let status = updated.ok_or(ArticleError::InvalidReview)?;
         repo::audit::append(
             &mut tx,
-            audit(actor, action, id).after(serde_json::json!({ "author_id": article.author_id })),
+            audit(actor, action, id)
+                .before(serde_json::json!({ "status": before }))
+                .after(serde_json::json!({ "author_id": author_id, "status": status })),
         )
         .await?;
         tx.commit()
             .await
             .map_err(|e| ArticleError::Internal(e.to_string()))?;
-        Ok(())
+        Ok(status)
     }
 
     /// 取消定时发布。

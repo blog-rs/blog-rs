@@ -12,6 +12,15 @@ pub async fn lock_transition(
     conn: &mut PgConnection,
     id: Uuid,
 ) -> Result<Option<(Uuid, String)>, RepoError> {
+    // Bring a due row in line with article_reads before checking transitions.
+    sqlx::query(
+        "UPDATE articles SET status = 'published', published_at = publish_at, publish_at = NULL
+         WHERE id = $1 AND deleted_at IS NULL AND status = 'scheduled' AND publish_at <= now()",
+    )
+    .bind(id)
+    .execute(&mut *conn)
+    .await
+    .map_err(map_sqlx)?;
     sqlx::query_as(
         "SELECT author_id, status::text FROM articles
          WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
@@ -66,40 +75,40 @@ pub async fn archive(conn: &mut PgConnection, id: Uuid) -> Result<(), RepoError>
 ///
 /// # Errors
 /// 数据库错误。
-pub async fn approve(conn: &mut PgConnection, id: Uuid) -> Result<(), RepoError> {
-    sqlx::query(
+pub async fn approve(conn: &mut PgConnection, id: Uuid) -> Result<Option<String>, RepoError> {
+    sqlx::query_scalar(
         r"
         UPDATE articles
         SET status = 'published',
             published_at = COALESCE(published_at, publish_at, now()),
             publish_at = NULL
         WHERE id = $1 AND deleted_at IS NULL AND status IN ('pending', 'draft')
+        RETURNING status::text
         ",
     )
     .bind(id)
-    .execute(conn)
+    .fetch_optional(conn)
     .await
-    .map_err(map_sqlx)?;
-    Ok(())
+    .map_err(map_sqlx)
 }
 
 /// 审批拒绝：`pending` → `draft`（作者可继续修改后重新提交）。
 ///
 /// # Errors
 /// 数据库错误。
-pub async fn reject(conn: &mut PgConnection, id: Uuid) -> Result<(), RepoError> {
-    sqlx::query(
+pub async fn reject(conn: &mut PgConnection, id: Uuid) -> Result<Option<String>, RepoError> {
+    sqlx::query_scalar(
         r"
         UPDATE articles
         SET status = 'draft', publish_at = NULL, published_at = NULL
         WHERE id = $1 AND deleted_at IS NULL AND status = 'pending'
+        RETURNING status::text
         ",
     )
     .bind(id)
-    .execute(conn)
+    .fetch_optional(conn)
     .await
-    .map_err(map_sqlx)?;
-    Ok(())
+    .map_err(map_sqlx)
 }
 
 /// 设定定时发布（草稿 → 定时）。取消定时用 [`cancel_schedule`]。
@@ -110,20 +119,20 @@ pub async fn schedule(
     conn: &mut PgConnection,
     id: Uuid,
     publish_at: Timestamp,
-) -> Result<(), RepoError> {
+) -> Result<bool, RepoError> {
     sqlx::query(
         r"
         UPDATE articles
         SET status = 'scheduled', publish_at = $2
-        WHERE id = $1 AND deleted_at IS NULL AND status IN ('draft', 'scheduled')
+        WHERE id = $1 AND deleted_at IS NULL AND status IN ('draft', 'scheduled') AND $2 > now()
         ",
     )
     .bind(id)
     .bind(publish_at)
     .execute(conn)
     .await
-    .map_err(map_sqlx)?;
-    Ok(())
+    .map(|result| result.rows_affected() == 1)
+    .map_err(map_sqlx)
 }
 
 /// 取消定时（定时 → 草稿）。

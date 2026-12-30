@@ -1,0 +1,117 @@
+# Optional overlay. Use together with compose.yaml from this directory.
+# Only the Grafana UI is mapped, on IPv4 loopback. No published scraper or alert API.
+services:
+  backend:
+    environment:
+      BLOG_METRICS_BIND: "0.0.0.0:9464"
+      BLOG_METRICS_TOKEN: ${BLOG_METRICS_TOKEN:?set BLOG_METRICS_TOKEN}
+      BLOG_MONITORING_SITE: blog
+      BLOG_EOL_PUSHGATEWAY_URL: http://pushgateway:9091
+      BLOG_EOL_PUSHGATEWAY_TOKEN: ""
+    depends_on:
+      pushgateway:
+        condition: service_healthy
+        required: false
+    networks:
+      - scrape
+      - lifecycle
+      - lifecycle-egress
+
+  frontend:
+    environment:
+      BLOG_GATEWAY_METRICS_BIND: "0.0.0.0:9465"
+      BLOG_METRICS_TOKEN: ${BLOG_METRICS_TOKEN:?set BLOG_METRICS_TOKEN}
+    networks:
+      - scrape
+
+  pushgateway:
+    image: prom/pushgateway:v1.11.5@sha256:7332ee96119c0b927a3e64971189d884718939b6102c3e9e047bc11e83715d6f
+    restart: unless-stopped
+    command:
+      - --persistence.file=/pushgateway/metrics
+      - --persistence.interval=15s
+    volumes:
+      - push-data:/pushgateway
+    networks: [lifecycle]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9091/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+  prometheus:
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --query.lookback-delta=90s
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/blog.rules.yml:/etc/prometheus/blog.rules.yml:ro
+      - prom-data:/prometheus
+    secrets: [blog_metrics_token]
+    networks: [scrape, lifecycle, monitoring]
+    security_opt:
+      - no-new-privileges:true
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --cluster.listen-address=
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alert-data:/alertmanager
+    networks: [monitoring]
+    security_opt:
+      - no-new-privileges:true
+
+  grafana:
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${BLOG_GRAFANA_ADMIN_PASSWORD:?set a separate Grafana admin password}
+      GF_SERVER_ROOT_URL: "http://127.0.0.1:${BLOG_GRAFANA_PORT:-3000}/"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./monitoring/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ./monitoring/grafana/provisioning/datasources/blog.yml:/etc/grafana/provisioning/datasources/blog.yml:ro
+      - ./monitoring/grafana/provisioning/dashboards/blog.yml:/etc/grafana/provisioning/dashboards/blog.yml:ro
+      - ./monitoring/grafana/dashboards/blog.json:/etc/grafana/blog/blog.json:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${BLOG_GRAFANA_PORT:-3000}:3000"
+    networks: [monitoring]
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  scrape:
+    internal: true
+  lifecycle:
+    internal: true
+  monitoring:
+    internal: true
+  # Only the backend needs outbound HTTPS to fetch the public lifecycle catalog.
+  lifecycle-egress:
+    driver: bridge
+
+secrets:
+  blog_metrics_token:
+    environment: BLOG_METRICS_TOKEN
+
+volumes:
+  push-data:
+  prom-data:
+  alert-data:
+  grafana-data:

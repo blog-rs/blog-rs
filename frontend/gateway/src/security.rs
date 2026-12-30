@@ -3,6 +3,7 @@
 use std::net::IpAddr;
 
 use http::{HeaderMap, Method, header};
+pub mod ci;
 mod exploit;
 mod ip_block;
 mod rate_limit;
@@ -11,18 +12,6 @@ mod tests;
 pub use exploit::check_exploit;
 pub use ip_block::{IpCidr, default_blocked_ips, resolve_client_ip};
 pub use rate_limit::RateLimiter;
-
-const ALLOWED_SEARCH_BOTS: &[&str] = &[
-    "googlebot",
-    "bingbot",
-    "duckduckbot",
-    "applebot",
-    "baiduspider",
-    "yandexbot",
-    "sogou",
-    "360spider",
-    "slurp",
-];
 
 const DEFAULT_BLOCKED_AGENTS: &[&str] = &[
     // Exploit & vulnerability scanners
@@ -181,12 +170,8 @@ impl SecurityPolicy {
         // UA 由客户端自报。逐个检查，不因同时声明 Googlebot 而绕过黑名单。
         headers.get_all(header::USER_AGENT).iter().any(|value| {
             let ua = String::from_utf8_lossy(value.as_bytes()).to_ascii_lowercase();
-            if ANTHROPIC_BOTS.iter().any(|token| ua.contains(token)) {
-                return !reads_robots
-                    || self.blocked_agents.iter().any(|needle| ua.contains(needle));
-            }
-            !ALLOWED_SEARCH_BOTS.iter().any(|bot| ua.contains(bot))
-                && self.blocked_agents.iter().any(|needle| ua.contains(needle))
+            self.blocked_agents.iter().any(|needle| ua.contains(needle))
+                || (!reads_robots && ANTHROPIC_BOTS.iter().any(|token| ua.contains(token)))
         })
     }
 

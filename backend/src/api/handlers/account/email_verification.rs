@@ -1,3 +1,4 @@
+use crate::api::dto::responses as wire;
 use crate::api::json;
 use crate::api::middleware::auth::CurrentUser;
 use crate::api::state::AppState;
@@ -23,7 +24,13 @@ pub struct VerifyEmailBody {
 }
 
 /// `PUT /api/v1/auth/email-verifications`
-#[utoipa::path(put, path = "/api/v1/auth/email-verifications", tag = "auth", responses((status = 200, description = "Verified")))]
+#[utoipa::path(
+    put,
+    path = "/api/v1/auth/email-verifications",
+    tag = "auth",
+    request_body = VerifyEmailBody,
+    responses((status = 200, description = "Verified", body = wire::ApiResponse<wire::Verified>))
+)]
 pub async fn verify_email(
     State(state): State<AppState>,
     Json(body): Json<VerifyEmailBody>,
@@ -58,7 +65,12 @@ pub async fn verify_email(
 }
 
 /// `POST /api/v1/auth/email-verifications`
-#[utoipa::path(post, path = "/api/v1/auth/email-verifications", tag = "auth", responses((status = 200, description = "Sent")))]
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/email-verifications",
+    tag = "auth",
+    responses((status = 200, description = "Sent", body = wire::ApiResponse<wire::Sent>))
+)]
 pub async fn resend_verification(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -109,7 +121,10 @@ pub async fn resend_verification(
     )
     .await
     {
-        return AppError::ServiceUnavailable(error).into_response();
+        // SMTP 的错误文本可能包含主机名、端口与对端响应，不该回给客户端。
+        tracing::error!(error = %error, "failed to send the verification email");
+        return AppError::ServiceUnavailable("Email delivery is unavailable".to_owned())
+            .into_response();
     }
     json::ok(json!({ "sent": true })).into_response()
 }
